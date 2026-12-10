@@ -1,0 +1,339 @@
+<title>Chopaat Engine</title>
+<meta name="claude:search" content="A move advisor for Chopaat (Chaupar, Pachisi), the cross-shaped Indian board game played with seven cowrie shells and eight pieces each. Mirror a real cloth board on screen, enter each throw, and the engine simulates hundreds of games to rank every legal move by win chance. Looks like a red embroidered cloth with green safe squares and yellow markers, beside a slate of throws and ranked moves.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhai+2:wght@600;800&family=Hind+Vadodara:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game, playful but precise
+   IDEA the family's own red embroidered chopaat cloth, with a scorer's slate beside it
+   PICTURE the full cross board as stitched: red squares, olive stitching, green safe and yellow marker diamonds, plaid centre
+   COLOUR deep madder ground, cloth red, olive stitch, saffron accent, four piece colours
+   TYPE Baloo Bhai 2 + Hind Vadodara (both carry Gujarati)
+   LAYOUT laptop: board left (sticky), slate right; phone: title, board, slate */
+:root{color-scheme:dark;--bg:#3a0a12;--panel:#55101d;--line:#7f2a39;--ink:#fbecd6;--mute:#e0bfa4;--sf:#f5a623;--cloth:#c51f2e;--stitch:#7d8b2b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hind Vadodara",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:14px}
+h1{font:800 clamp(32px,5vw,46px)/1.05 "Baloo Bhai 2",sans-serif;margin:0;letter-spacing:-.02em}
+h1 span{color:var(--sf);font-weight:600;margin-left:.3em}
+header p{margin:0;color:var(--mute);font-size:15px}
+.main{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){.main{grid-template-columns:minmax(0,1.15fr) minmax(330px,1fr);align-items:start}.boardbox{position:sticky;top:12px}}
+.boardbox{aspect-ratio:1}
+#board{width:100%;height:100%;display:block;touch-action:manipulation}
+#board [data-act]{cursor:pointer}
+.slate{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.turn{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.chip{width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);flex:none}
+.turn b{font:800 24px/1.1 "Baloo Bhai 2",sans-serif}
+.turn small{color:var(--mute);display:block;font-size:14px}
+.who{display:flex;gap:6px;margin-left:auto}
+.who button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;padding:0}
+.who button[aria-pressed=true]{border-color:var(--sf);box-shadow:0 0 0 2px var(--bg) inset}
+h2{font:600 18px/1.2 "Baloo Bhai 2",sans-serif;margin:0 0 10px}
+.throws{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px}
+.throws button{background:#f6e4c3;color:#3a0a12;border:2px solid transparent;border-radius:10px;padding:6px 2px;font:inherit;min-height:58px;line-height:1.1}
+.throws button b{display:block;font:800 21px/1 "Baloo Bhai 2",sans-serif;white-space:nowrap}
+.throws button small{font-size:13px}
+.throws button.g{background:#efc477}
+.throws button[aria-pressed=true]{border-color:var(--sf);background:var(--sf);color:#2b0710}
+.pool{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:34px;align-items:center}
+.pool button{background:#2e0810;color:var(--ink);border:1px solid var(--mute);border-radius:16px;padding:3px 10px;font:inherit;font-size:15px;min-height:32px}
+.pool button.x{text-decoration:line-through;opacity:.55}
+.pool button:hover{border-color:var(--sf)}
+.throws button:disabled{opacity:.4}
+.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+.moves{display:grid;gap:8px}
+.mv{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;background:#460d18;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;width:100%}
+.mv:hover,.mv:focus-visible{border-color:var(--sf);outline:none}
+.mv.best{background:#6e2410;border-color:var(--sf)}
+.mv .l{width:30px;height:30px;border-radius:50%;background:#f6e4c3;color:#3a0a12;display:grid;place-items:center;font-weight:700}
+.mv.best .l{background:var(--sf)}
+.mv .pct{font:800 22px/1 "Baloo Bhai 2",sans-serif;white-space:nowrap;text-align:right}
+.mv .pct small{display:block;font:400 13px/1.2 "Hind Vadodara";color:var(--mute)}
+.mv .d{font-size:15px}
+.mv .n{grid-column:2/4;font-size:13px;color:var(--mute)}
+.mv .n em{color:#ffb4a8;font-style:normal}
+.bar{grid-column:2/4;height:4px;background:#2e0810;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sf)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{background:transparent;color:var(--ink);border:1px solid var(--mute);border-radius:8px;padding:8px 14px;font:inherit;min-height:40px}
+.btn:hover{border-color:var(--sf);color:var(--sf)}
+.btn[aria-pressed=true]{background:var(--sf);color:#2b0710;border-color:var(--sf)}
+details summary{cursor:pointer;font:600 18px "Baloo Bhai 2",sans-serif}
+.set{display:grid;gap:12px;margin-top:12px}
+.set label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.set .grp{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
+select,input[type=number]{font:inherit;font-size:16px;background:#2e0810;color:var(--ink);border:1px solid var(--mute);border-radius:6px;padding:4px 6px}
+input[type=number]{width:68px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--sf)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px}
+td,th{padding:4px 12px 4px 0;text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:400}
+.banner{background:var(--sf);color:#2b0710;border-radius:12px;padding:14px 16px;font:800 22px/1.2 "Baloo Bhai 2",sans-serif}
+.rules{color:var(--mute);font-size:15px;margin:22px 0 0;max-width:75ch}
+.rules b{color:var(--ink);font-weight:600}
+</style>
+
+<div class="wrap">
+<header><h1>Chopaat<span>ચોપાટ</span></h1><p>Copy your real board, enter each throw, and the engine ranks every move.</p></header>
+<div class="main">
+  <div class="boardbox"><svg id="board" viewBox="-0.4 -0.4 19.8 19.8" role="img" aria-label="Chopaat board"></svg></div>
+  <div class="slate">
+    <div id="banner" class="banner" hidden></div>
+    <div class="card turn"><span class="chip" id="chip"></span><div><b id="turnName"></b><small id="turnSub"></small></div><div class="who" id="who" aria-label="Set whose turn"></div></div>
+    <div class="card"><h2 id="throwHead">Throw</h2><div class="throws" id="throws"></div><div class="pool" id="pool"></div><p class="hint" id="poolHint"></p></div>
+    <div class="card"><h2 id="movesHead">Moves</h2><div class="moves" id="moves"></div><p class="hint" id="moveHint"></p></div>
+    <div class="card row">
+      <button class="btn" id="undo">Undo</button>
+      <button class="btn" id="edit" aria-pressed="false">Edit board</button>
+      <button class="btn" id="newg">New game</button>
+    </div>
+    <p class="hint" id="editHint" hidden></p>
+    <details class="card"><summary>Players and settings</summary>
+      <div class="set">
+        <div class="grp"><span>In the game</span><span id="actBox" class="grp"></span></div>
+        <div class="grp"><span>I play</span><span id="meBox" class="grp"></span></div>
+        <label><input type="checkbox" id="teams"> Partners: Red + Yellow vs Green + Black</label>
+        <label>Throws per turn <select id="tpt"><option value="1">1 (one person throws)</option><option value="2">2 (two people per side)</option></select></label>
+        <label>Chance a cowrie lands mouth up <input type="number" id="pup" min="0.2" max="0.8" step="0.05"></label>
+        <div class="tbl"><table><thead><tr><th>Mouths up</th><th>Moves</th><th>+1 and brings out</th><th>Throw again</th><th>How often</th></tr></thead><tbody id="tbl"></tbody></table></div>
+        <label>Engine strength <select id="strength"><option value="100">Quick</option><option value="300">Strong</option><option value="1000">Deep (slow on phones)</option></select></label>
+      </div>
+    </details>
+  </div>
+</div>
+<p class="rules"><b>Rules used.</b> 7 cowries, 8 pieces each. 0 mouths up moves 7 and 7 mouths up moves 14. Pieces come out of the centre down their own middle lane, go anticlockwise round the outside, then back up the middle lane home. High throws (0, 1, 5, 6 and 7 mouths up: 7, 11, 25, 30, 14) let you throw again; keep throwing until a 2, 3 or 4, then play all the numbers in any order on any pieces. 11, 25 and 30 each come with a separate step of 1, and only that step brings a piece out. Three of the same high number in a row are cancelled, but you still throw again. A piece at or before the yellow square that overshoots home goes crazy and runs another lap. Past the yellow square, only the step of 1 or an exact small throw moves it. Green squares are safe and can be shared. Landing on an opponent anywhere else sends them back to the centre and gives you one bonus throw, at most once per turn. The opening position is a sample. Tap New game to start fresh.</p>
+</div>
+
+<script>
+{
+const HOME=83,YEL=77,LAP=68,NP=8;
+const cid=(a,c,r)=>(((a%4)+4)%4)*24+(c+1)*8+r;
+const PATH=[];
+for(let a=0;a<4;a++){const p=[];
+  for(let r=0;r<8;r++)p.push(cid(a,0,r));
+  for(let r=7;r>=0;r--)p.push(cid(a,1,r));
+  for(let j=1;j<4;j++){for(let r=0;r<8;r++)p.push(cid(a+j,-1,r));p.push(cid(a+j,0,7));for(let r=7;r>=0;r--)p.push(cid(a+j,1,r));}
+  for(let r=0;r<8;r++)p.push(cid(a,-1,r));
+  for(let r=7;r>=0;r--)p.push(cid(a,0,r));
+  PATH.push(p);}
+const IDX=PATH.map(p=>{const m=new Int16Array(192).fill(-1);p.forEach((cell,i)=>{if(m[cell*2]<0)m[cell*2]=i;else m[cell*2+1]=i});return m});
+const SAFE=new Uint8Array(96),YELC=new Uint8Array(96);
+for(let a=0;a<4;a++){SAFE[cid(a,-1,4)]=1;SAFE[cid(a,1,4)]=1;YELC[cid(a,0,5)]=1}
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
+function drawThrow(D,r){const x=r();for(let k=0;k<D.cum.length;k++)if(x<D.cum[k])return k;return D.cum.length-1}
+function poolOf(R,seq){const keep=seq.map(()=>true);let last=-1,run=0;
+  seq.forEach((k,i)=>{if(R.again[k]){if(k===last)run++;else{last=k;run=1}if(run===3){keep[i]=keep[i-1]=keep[i-2]=false;last=-1;run=0}}else{last=-1;run=0}});
+  const units=[];seq.forEach((k,i)=>{if(!keep[i])return;const v=R.vals[k];if(v>0)units.push(v);if(R.plus[k])units.push(1)});units.sort((a,b)=>b-a);
+  return{units,keep,done:seq.length>0&&!R.again[seq[seq.length-1]]}}
+function turnUnits(R,D,r){const seq=[];for(let g=0;g<60;g++){const k=drawThrow(D,r);seq.push(k);if(!R.again[k])break}return poolOf(R,seq).units}
+function sums(units,out){out.fill(0);out[0]=1;for(const u of units)for(let d=out.length-1-u;d>=0;d--)if(out[d])out[d+u]=1}
+function derive(R){const n=R.vals.length-1,P=[];const C=(n,k)=>{let x=1;for(let i=1;i<=k;i++)x=x*(n-k+i)/i;return x};
+  for(let k=0;k<=n;k++)P.push(C(n,k)*R.pUp**k*(1-R.pUp)**(n-k));
+  const cum=[];let s=0;P.forEach(p=>{s+=p;cum.push(s)});const D={P,cum};
+  const REACH=new Float32Array(128),REACH0=new Float32Array(128),t=new Uint8Array(128),r=rng(12345),NS=6000;
+  for(let i=0;i<NS;i++){const u=turnUnits(R,D,r);sums(u,t);for(let d=1;d<128;d++)if(t[d])REACH[d]+=1/NS;
+    const j=u.indexOf(1);if(j>=0){const rest=u.slice();rest.splice(j,1);sums(rest,t);for(let d=0;d<128;d++)if(t[d])REACH0[d]+=1/NS}}
+  D.REACH=REACH;D.REACH0=REACH0;return D}
+const teamOf=(R,c)=>R.teams?c%2:c;
+const enemy=(R,a,b)=>teamOf(R,a)!==teamOf(R,b);
+function single(R,pos,c,i,u){const p=pos[c*NP+i];if(p===HOME)return null;let np;
+  if(p<0){if(u!==1)return null;np=0}else{np=p+u;if(np>HOME){if(p>YEL)return null;np-=LAP}}
+  const caps=[];
+  if(np<HOME){const cell=PATH[c][np];if(!SAFE[cell])for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;
+    for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp>=0&&qp<HOME&&PATH[q][qp]===cell)caps.push(q*NP+j)}}}
+  return{k:c*NP+i,from:p,to:np,caps,u}}
+function options(R,pos,c,u){const out=[],seen=[];for(let i=0;i<NP;i++){const p=pos[c*NP+i];if(seen.includes(p))continue;seen.push(p);const s=single(R,pos,c,i,u);if(s)out.push(s)}return out}
+function applySub(pos,s){pos[s.k]=s.to;for(const k of s.caps)pos[k]=-1}
+function hitMap(R,D,pos,c){const hm=new Float32Array(96);
+  for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;const P=PATH[q];let centre=false;
+    for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp===HOME)continue;if(qp<0){centre=true;continue}
+      for(let d=1;qp+d<=82;d++){const pr=D.REACH[d];if(pr>.002)hm[P[qp+d]]+=pr}}
+    if(centre)for(let d=8;d<=82;d++){const pr=D.REACH0[d];if(pr>.002)hm[P[d]]+=pr}}
+  for(let i=0;i<96;i++){if(SAFE[i])hm[i]=0;else if(hm[i]>1)hm[i]=1}return hm}
+function risk(hm,c,p){if(p<7||p>75||p>=HOME)return 0;return hm[PATH[c][p]]}
+function pv(hm,c,p){if(p<0)return-10;if(p===HOME)return 47;return p*.35-risk(hm,c,p)*(p*.35+14)}
+function scoreSub(hm,c,s,pos){let v=pv(hm,c,s.to)-pv(hm,c,s.from);for(const k of s.caps)v+=pos[k]*.35+14;return v}
+const uniq=a=>a.filter((x,i)=>a.indexOf(x)===i);
+function greedyPlay(R,D,pos,c,units,r){const hm=hitMap(R,D,pos,c);units=units.slice();let caps=0;
+  for(;;){let best=null,bs=-1e9,cand=[];
+    for(const u of uniq(units))for(const s of options(R,pos,c,u)){cand.push(s);const x=scoreSub(hm,c,s,pos)+r()*.3;if(x>bs){bs=x;best=s}}
+    if(!best)break;if(r()<.04)best=cand[(r()*cand.length)|0];
+    caps+=best.caps.length;applySub(pos,best);units.splice(units.indexOf(best.u),1)}
+  return caps}
+function nextTurn(R,c){for(let i=1;i<=4;i++){const q=(c+i)%4;if(R.active[q])return q}return c}
+function endTurn(R,st,caps){if(caps&&!st.capUsed){st.capUsed=true;return}st.capUsed=false;if(R.tpt===2&&!st.chance){st.chance=1;return}st.chance=0;st.c=nextTurn(R,st.c)}
+function teamDone(R,pos,c){for(let q=0;q<4;q++){if(!R.active[q]||teamOf(R,q)!==teamOf(R,c))continue;for(let j=0;j<NP;j++)if(pos[q*NP+j]!==HOME)return false}return true}
+function rollout(R,D,st,r){const pos=st.pos;
+  for(let t=0;t<8000;t++){const c=st.c;const caps=greedyPlay(R,D,pos,c,turnUnits(R,D,r),r);if(teamDone(R,pos,c))return teamOf(R,c);endTurn(R,st,caps)}
+  let bt=-1,bp=-1e9;for(let q=0;q<4;q++){if(!R.active[q])continue;let s=0;for(let j=0;j<NP;j++)s+=pos[q*NP+j];if(s>bp){bp=s;bt=teamOf(R,q)}}return bt}
+function plansPool(R,D,pos,c,units){const hm=hitMap(R,D,pos,c);let front=[{pos,units:units.slice(),subs:[],h:0}];const term=new Map();
+  while(front.length){const nx=new Map();
+    for(const st of front){let any=false;
+      for(const u of uniq(st.units))for(const s of options(R,st.pos,c,u)){any=true;const p=st.pos.slice();const h=st.h+scoreSub(hm,c,s,st.pos);applySub(p,s);
+        const us=st.units.slice();us.splice(us.indexOf(u),1);const key=p.join()+'|'+us.join();const o=nx.get(key);if(!o||o.h<h)nx.set(key,{pos:p,units:us,subs:[...st.subs,s],h})}
+      if(!any&&st.subs.length){const key=st.pos.join();const o=term.get(key);if(!o||o.h<st.h)term.set(key,st)}}
+    front=[...nx.values()].sort((a,b)=>b.h-a.h).slice(0,250)}
+  return[...term.values()].sort((a,b)=>b.h-a.h)}
+function afterPlan(R,S,pl){const st={pos:Int8Array.from(pl?pl.pos:S.pos),c:S.turn,chance:S.chance|0,capUsed:!!S.capUsed};
+  const caps=pl?pl.subs.reduce((a,s)=>a+s.caps.length,0):0;const done=!!pl&&teamDone(R,st.pos,S.turn);
+  endTurn(R,st,caps);return{st,done}}
+
+const COLORS=[{n:'Red',f:'#ff3b4e'},{n:'Green',f:'#24b35f'},{n:'Yellow',f:'#ffd21f'},{n:'Black',f:'#1c1416'}];
+const sample=()=>({pos:[3,15,36,-1,-1,-1,-1,-1, 9,44,58,-1,-1,-1,-1,-1, 20,27,-1,-1,-1,-1,-1,-1, 62,30,12,79,-1,-1,-1,-1],turn:0,chance:0,capUsed:false,seq:[5,1,3]});
+const defRules=()=>({vals:[7,11,2,3,4,25,30,14],plus:[0,1,0,0,0,1,1,0],again:[1,1,0,0,0,1,1,1],pUp:.5,teams:false,active:[1,1,1,1],me:[1,0,0,0],tpt:1,strength:300});
+let R,S,pool={units:[],keep:[],done:false},hist=[],edit=false,sel=-1,results=[],more=0,job=0,D,focus=-1;
+function load(){let d=window.claude?.hot?.data;try{if(!d||!d.S)d=JSON.parse(localStorage.getItem('chopaat10')||'null')}catch(e){}
+  if(d&&d.S&&d.R&&d.S.pos.length===32&&d.R.plus&&d.S.seq){R=d.R;S=d.S;hist=d.hist||[]}else{R=defRules();S=sample();hist=[]}}
+function save(){try{localStorage.setItem('chopaat10',JSON.stringify({R,S,hist:hist.slice(-80)}))}catch(e){}}
+window.claude?.hot?.snapshot?.(()=>({R,S,hist:hist.slice(-80)}));
+const $=id=>document.getElementById(id);
+
+/* geometry */
+function rot(a,v){let x=v[0],y=v[1];for(let i=0;i<a;i++)[x,y]=[y,-x];return[x,y]}
+function xy(cell){const a=(cell/24)|0,c=((cell%24)/8|0)-1,r=cell%8;const d=rot(a,[0,1]),l=rot(a,[1,0]);return[9+d[0]*(2+r)+l[0]*c,9+d[1]*(2+r)+l[1]*c]}
+function yardXY(a,j){const d=rot(a,[0,1]),l=rot(a,[1,0]);const ox=(j%4-1.5)*.95,oy=((j/4)|0)*1.1-.55;const cx=9.5+d[0]*5.3-l[0]*5.3,cy=9.5+d[1]*5.3-l[1]*5.3;return[cx+ox,cy+oy]}
+function cellCenter(c,p){const[x,y]=xy(PATH[c][p]);return[x+.5,y+.5]}
+const homeXY=a=>{const v=rot(a,[0,.85]);return[9.5+v[0],9.5+v[1]]};
+const armName=a=>COLORS[a].n+"'s arm";
+
+function cone(x,y,f,k,s=1){const st=f==='#1c1416'?'#e6d6bd':'#2b0710';
+  return`<g data-act="piece" data-k="${k}" transform="translate(${x} ${y}) scale(${s})"><ellipse cy=".3" rx=".34" ry=".11" fill="#000" opacity=".35"/><path d="M-.32 .28Q-.34 -.38 0 -.44Q.34 -.38 .32 .28Z" fill="${f}" stroke="${st}" stroke-width=".05"/><circle cy="-.42" r=".09" fill="${f}" stroke="${st}" stroke-width=".04"/><circle cx="-.1" cy="-.1" r=".07" fill="#fff" opacity=".5"/></g>`}
+function diamond(x,y,c1){return`<g pointer-events="none"><path d="M${x+.12} ${y+.12}L${x+.88} ${y+.88}M${x+.88} ${y+.12}L${x+.12} ${y+.88}" stroke="var(--stitch)" stroke-width=".03"/><path d="M${x+.5} ${y+.18}L${x+.66} ${y+.5}L${x+.5} ${y+.82}L${x+.34} ${y+.5}Z" fill="#2b3fb8"/><path d="M${x+.18} ${y+.5}L${x+.5} ${y+.38}L${x+.82} ${y+.5}L${x+.5} ${y+.62}Z" fill="${c1}"/></g>`}
+
+function drawBoard(){
+  const pos=S.pos,o=[];
+  for(let a=0;a<4;a++){if(!R.active[a])continue;const[x,y]=yardXY(a,0);o.push(`<rect data-act="yard" data-a="${a}" x="${x-.6}" y="${y-.65}" width="3.9" height="2.3" rx=".4" fill="${COLORS[a].f}" opacity=".16" stroke="${COLORS[a].f}" stroke-width=".05"/>`)}
+  for(let a=0;a<4;a++){const d=rot(a,[0,1]),l=rot(a,[1,0]);const xs=[8+(d[0]>0?3:d[0]<0?-8:0),8+(d[1]>0?3:d[1]<0?-8:0)];const w=d[0]?8:3,h=d[1]?8:3;
+    o.push(`<rect x="${xs[0]-.12}" y="${xs[1]-.12}" width="${w+.24}" height="${h+.24}" fill="#8a6a55"/>`)}
+  for(let cell=0;cell<96;cell++){const[x,y]=xy(cell);
+    o.push(`<rect data-act="cell" data-cell="${cell}" x="${x}" y="${y}" width="1" height="1" fill="var(--cloth)" stroke="var(--stitch)" stroke-width=".05"/>`);
+    if(SAFE[cell])o.push(diamond(x,y,'#1f9e4a'));else if(YELC[cell])o.push(diamond(x,y,'#f6b40e'))}
+  o.push(`<rect data-act="home" x="8" y="8" width="3" height="3" fill="#8a6a55"/>`);
+  for(let i=0;i<7;i++)o.push(`<path d="M8 ${8.2+i*.43}H11M${8.2+i*.43} 8V11" stroke="#5c3b2e" stroke-width=".08" opacity=".7" pointer-events="none"/>`);
+  for(let a=0;a<4;a++){if(!R.active[a])continue;const n=pos.slice(a*NP,a*NP+NP).filter(p=>p===HOME).length;const[x,y]=homeXY(a);
+    o.push(`<g data-act="home"><circle cx="${x}" cy="${y}" r=".36" fill="${COLORS[a].f}" stroke="#fbecd6" stroke-width=".05"/><text x="${x}" y="${y+.15}" text-anchor="middle" font-size=".42" font-weight="700" fill="${a===3?'#fbecd6':'#2b0710'}">${n}</text></g>`)}
+  const groups={};
+  for(let k=0;k<32;k++){const c=(k/NP)|0,p=pos[k];if(!R.active[c]||p===HOME)continue;
+    if(p<0){const j=pos.slice(c*NP,k).filter(x=>x<0).length;const[x,y]=yardXY(c,j);o.push(cone(x,y,COLORS[c].f,k,.8));continue}
+    const key=PATH[c][p]+'_'+c;(groups[key]=groups[key]||[]).push(k)}
+  const byCell={};for(const key in groups){const cell=key.split('_')[0];(byCell[cell]=byCell[cell]||[]).push(groups[key])}
+  for(const cell in byCell){const gs=byCell[cell],[x,y]=xy(+cell);
+    gs.forEach((ks,i)=>{const ox=gs.length>1?(i%2?.22:-.22):0,oy=gs.length>2?(i<2?-.2:.2):0,sc=gs.length>1?.62:.95;
+      o.push(cone(x+.5+ox,y+.55+oy,COLORS[(ks[0]/NP)|0].f,ks[0],sc));
+      if(ks.length>1)o.push(`<g pointer-events="none"><circle cx="${x+.5+ox+.25*sc}" cy="${y+.55+oy-.3*sc}" r=".2" fill="#fbecd6" stroke="#2b0710" stroke-width=".03"/><text x="${x+.5+ox+.25*sc}" y="${y+.55+oy-.3*sc+.09}" text-anchor="middle" font-size=".26" font-weight="700" fill="#2b0710">${ks.length}</text></g>`)})}
+  if(sel>=0){const p=pos[sel],c=(sel/NP)|0;let pt=p<0?yardXY(c,pos.slice(c*NP,sel).filter(v=>v<0).length):p===HOME?homeXY(c):cellCenter(c,p);
+    o.push(`<circle cx="${pt[0]}" cy="${pt[1]}" r=".55" fill="none" stroke="var(--sf)" stroke-width=".1" pointer-events="none"/>`)}
+  const best=bestIdx(),show=focus>=0?focus:best,c=S.turn;
+  results.forEach((r,i)=>{const isB=i===best;let p=S.pos.slice();
+    r.pl.subs.forEach(s=>{const from=s.from<0?yardXY(c,p.slice(c*NP,s.k).filter(v=>v<0).length):cellCenter(c,s.from);
+      const to=s.to===HOME?homeXY(c):cellCenter(c,s.to);
+      if(i===show)o.push(`<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${isB?'var(--sf)':'#fbecd6'}" stroke-width=".09" stroke-dasharray=".2 .14" pointer-events="none"/>`);
+      if(s.to!==HOME)o.push(`<g data-act="move" data-i="${i}"><circle cx="${to[0]}" cy="${to[1]}" r=".38" fill="${isB?'var(--sf)':'#fbecd6'}" stroke="#2b0710" stroke-width=".05" opacity="${i===show||focus<0?1:.55}"/><text x="${to[0]}" y="${to[1]+.15}" text-anchor="middle" font-size=".44" font-weight="700" fill="#2b0710" pointer-events="none">${'ABCDEFGH'[i]}</text></g>`);
+      p[s.k]=s.to})});
+  $('board').innerHTML=o.join('');
+}
+
+function bestIdx(){let b=-1,bv=-1;results.forEach((r,i)=>{const v=r.n?r.w/r.n:-1;if(v>bv){bv=v;b=i}});return b}
+function where(c,p){if(p<0)return'the centre';if(p===HOME)return'home';if(p<7)return'the start lane';if(p>75)return'the home lane';if(p===HOME)return'home';return armName((PATH[c][p]/24)|0)}
+function describe(pl,c){const tags=[],chains=new Map(),capN=[0,0,0,0];let rmax=0,crazy=0,safe=0;const hm=hitMap(R,D,pl.pos,c);
+  for(const s of pl.subs){let ch=chains.get(s.k);if(!ch){ch={from:s.from,us:[],to:s.to,crazy:false};chains.set(s.k,ch)}ch.us.push(s.u);ch.to=s.to;
+    if(s.from>=0&&s.to<s.from)ch.crazy=true;for(const k of s.caps)capN[(k/NP)|0]++}
+  const parts=[];for(const[k,ch]of chains){const us=ch.us.map(u=>'+'+u).join(' ');
+    parts.push(ch.from<0?(ch.us.length>1?`Bring a piece out and move it (${us}) to ${where(c,ch.to)}`:'Bring a piece out'):`${us}: piece in ${where(c,ch.from)} → ${where(c,ch.to)}`);
+    if(ch.crazy)crazy=1;if(ch.to>=0&&ch.to<HOME&&SAFE[PATH[c][ch.to]])safe=1;rmax=Math.max(rmax,risk(hm,c,ch.to))}
+  capN.forEach((n,q)=>{if(n)tags.push(`captures ${n>1?n+' ':''}${COLORS[q].n}`)});
+  if(crazy)tags.unshift('<em>a piece goes crazy, another lap</em>');if(safe)tags.push('lands safe');
+  if(rmax>.02)tags.push(`riskiest piece: ${Math.round(rmax*100)}% chance of being hit next turn`);
+  return{main:parts.join('; '),tags}}
+
+function render(){
+  const c=S.turn,me=R.me[c];
+  $('chip').style.background=COLORS[c].f;
+  $('turnName').textContent=`${COLORS[c].n}'s turn`+(R.tpt===2?` · throw ${S.chance?2:1} of 2`:'');
+  $('turnSub').textContent=(me?'Your side: the engine advises.':'Opponent: enter their throw, then tap what they played.')+(S.capUsed?' Capture bonus already used this turn.':'');
+  $('who').innerHTML=COLORS.map((x,i)=>R.active[i]?`<button style="background:${x.f}" aria-label="${x.n}" aria-pressed="${i===c}" data-c="${i}"></button>`:'').join('');
+  $('throwHead').textContent=`${COLORS[c].n} threw`;
+  pool=poolOf(R,S.seq);
+  $('throws').innerHTML=R.vals.map((v,k)=>`<button class="${R.again[k]?'g':''}" ${pool.done?'disabled':''} data-k="${k}"><b>${v===0?'–':R.plus[k]?v+'+1':v}</b><small>${k} up</small></button>`).join('');
+  const lab=k=>R.vals[k]+(R.plus[k]?'+1':'');
+  $('pool').innerHTML=S.seq.length?'This turn: '+S.seq.map((k,i)=>`<button class="${pool.keep[i]?'':'x'}" data-i="${i}" aria-label="Remove throw ${lab(k)}">${lab(k)} ×</button>`).join(''):'';
+  $('poolHint').textContent=!S.seq.length?'Tap each throw in order. Gold ones throw again; keep going until a 2, 3 or 4.':pool.done?'Turn complete. Tap a throw chip to remove it if you made a mistake.':(pool.keep.includes(false)?'Three of the same high number in a row cancel. ':'')+'Throw again and tap the next result.';
+  renderMoves();drawBoard();
+  const done=[0,1,2,3].find(q=>R.active[q]&&teamDone(R,Int8Array.from(S.pos),q));
+  const bn=$('banner');if(done!==undefined){bn.hidden=false;bn.textContent=R.teams?`${COLORS[done].n} and ${COLORS[(done+2)%4].n} have won.`:`${COLORS[done].n} has won.`}else bn.hidden=true;
+  $('editHint').hidden=!edit;$('edit').setAttribute('aria-pressed',edit);
+  if(edit&&!$('editHint').dataset.err)$('editHint').textContent='Edit mode: tap a piece, then the square it should be on. Tap its coloured yard to put it back in the centre, or the plaid centre to send it home.';
+}
+function renderMoves(){
+  const box=$('moves'),c=S.turn;
+  if(!pool.done){box.innerHTML='';$('moveHint').textContent='The engine starts once the turn’s throws are in.';$('movesHead').textContent='Moves';return}
+  if(!results.length){box.innerHTML=`<button class="mv" data-pass="1"><span class="l">–</span><span class="d">No legal move. Tap to continue.</span><span></span></button>`;$('moveHint').textContent='';$('movesHead').textContent='Moves';return}
+  const b=bestIdx();
+  const order=results.map((r,i)=>i).sort((x,y)=>(results[y].n?results[y].w/results[y].n:-1)-(results[x].n?results[x].w/results[x].n:-1));
+  const team=R.teams?`${COLORS[c].n} + ${COLORS[(c+2)%4].n}`:COLORS[c].n;
+  $('movesHead').textContent=R.me[c]?'Best moves for you':`${COLORS[c].n}'s options`;
+  box.innerHTML=order.map(i=>{const r=results[i],d=r.d,p=r.n?r.w/r.n:0,e=r.n?1.96*Math.sqrt(p*(1-p)/r.n):0;
+    return`<button class="mv${i===b?' best':''}" data-i="${i}"><span class="l">${'ABCDEFGH'[i]}</span><span class="d">${d.main}</span><span class="pct">${r.n?Math.round(p*100)+'%':'…'}<small>${r.n?'±'+Math.round(e*100):''}</small></span><span class="n">${d.tags.join(' · ')||'&nbsp;'}</span><span class="bar"><i style="width:${(r.n/R.strength*100).toFixed(0)}%"></i></span></button>`}).join('');
+  const fin=results[0].n>=R.strength;
+  $('moveHint').textContent=`Chance ${team} wins the game${fin?'':' (still thinking)'}.`+(more?` ${more} weaker options were cut after a quick check.`:'')+' Tap a move once it is played on the real board.';
+}
+function analyze(){
+  const my=++job;results=[];more=0;focus=-1;D=derive(R);
+  pool=poolOf(R,S.seq);if(!pool.done){render();return}
+  const c=S.turn,pos=Int8Array.from(S.pos),tm=teamOf(R,c);
+  let pls=plansPool(R,D,pos,c,pool.units).map(pl=>({pl,h:pl.h}));
+  more=Math.max(0,pls.length-8);pls=pls.slice(0,8);
+  results=pls.map(x=>({pl:x.pl,w:0,n:0}));results.forEach(r=>r.d=describe(r.pl,c));render();
+  if(!results.length)return;
+  let i=0;const N=R.strength;
+  const chunk=()=>{if(my!==job)return;const t0=performance.now();
+    while(performance.now()-t0<45&&i<N){for(const r of results){const a=afterPlan(R,S,r.pl);const w=a.done?tm:rollout(R,D,a.st,rng(i*7919+13));if(w===tm)r.w++;r.n++}i++}
+    renderMoves();drawBoard();if(i<N)setTimeout(chunk,0)};
+  setTimeout(chunk,30);
+}
+function play(i){hist.push(JSON.stringify(S));const pl=i==null?null:results[i].pl;const a=afterPlan(R,S,pl);
+  S={pos:[...a.st.pos],turn:a.st.c,chance:a.st.chance,capUsed:a.st.capUsed,seq:[]};save();analyze()}
+
+$('throws').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;S.seq.push(+b.dataset.k);save();analyze()};
+$('pool').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.seq.splice(+b.dataset.i,1);save();analyze()};
+$('moves').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pass)play(null);else play(+b.dataset.i)};
+$('moves').onmouseover=e=>{const b=e.target.closest('.mv');const f=b&&b.dataset.i?+b.dataset.i:-1;if(f!==focus){focus=f;drawBoard()}};
+$('moves').onmouseleave=()=>{focus=-1;drawBoard()};
+$('who').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.turn=+b.dataset.c;S.seq=[];S.chance=0;S.capUsed=false;sel=-1;save();analyze()};
+$('undo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());save();analyze()};
+$('newg').onclick=()=>{const b=$('newg');if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.armed;b.textContent='New game'},3000);return}
+  delete b.dataset.armed;b.textContent='New game';hist.push(JSON.stringify(S));S={pos:Array(32).fill(-1),turn:[0,1,2,3].find(q=>R.active[q]),chance:0,capUsed:false,seq:[]};save();analyze()};
+$('edit').onclick=()=>{edit=!edit;sel=-1;delete $('editHint').dataset.err;render()};
+$('board').onclick=e=>{const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act;
+  if(!edit){if(act==='move')play(+t.dataset.i);return}
+  if(act==='piece'){sel=+t.dataset.k;drawBoard();return}
+  if(sel<0)return;const c=(sel/NP)|0;let np=null;const h=$('editHint');
+  if(act==='yard'&&+t.dataset.a===c)np=-1;else if(act==='home')np=HOME;
+  else if(act==='cell'){const cell=+t.dataset.cell,a=IDX[c][cell*2],b=IDX[c][cell*2+1];if(a<0){h.dataset.err=1;h.textContent=`That square is not on ${COLORS[c].n}'s route.`;return}
+    const cur=S.pos[sel]<0?0:S.pos[sel];np=b>=0&&Math.abs(b-cur)<Math.abs(a-cur)?b:a}
+  if(np===null)return;delete h.dataset.err;hist.push(JSON.stringify(S));S.pos[sel]=np;sel=-1;save();analyze()};
+
+function syncSettings(){$('teams').checked=R.teams;$('tpt').value=R.tpt;$('pup').value=R.pUp;$('strength').value=R.strength;
+  const Dd=derive(R);
+  $('tbl').innerHTML=R.vals.map((v,k)=>`<tr><td>${k}</td><td><input type="number" min="0" max="82" value="${v}" data-v="${k}" aria-label="Move for ${k} up"></td><td><input type="checkbox" ${R.plus[k]?'checked':''} data-g="${k}" aria-label="${k} up gives +1"></td><td><input type="checkbox" ${R.again[k]?'checked':''} data-a="${k}" aria-label="${k} up throws again"></td><td>${(Dd.P[k]*100).toFixed(1)}%</td></tr>`).join('');
+  $('actBox').innerHTML=COLORS.map((x,i)=>`<label><input type="checkbox" data-act="${i}" ${R.active[i]?'checked':''}>${x.n}</label>`).join('');
+  $('meBox').innerHTML=COLORS.map((x,i)=>R.active[i]?`<label><input type="checkbox" data-me="${i}" ${R.me[i]?'checked':''}>${x.n}</label>`:'').join('')}
+const changed=()=>{save();syncSettings();analyze()};
+$('teams').onchange=e=>{R.teams=e.target.checked;changed()};
+$('tpt').onchange=e=>{R.tpt=+e.target.value;S.chance=0;changed()};
+$('pup').onchange=e=>{R.pUp=Math.min(.8,Math.max(.2,+e.target.value||.5));changed()};
+$('strength').onchange=e=>{R.strength=+e.target.value;changed()};
+$('tbl').onchange=e=>{const t=e.target;if(t.dataset.v)R.vals[+t.dataset.v]=Math.max(0,Math.min(82,+t.value||0));if(t.dataset.g)R.plus[+t.dataset.g]=t.checked?1:0;if(t.dataset.a)R.again[+t.dataset.a]=t.checked?1:0;changed()};
+$('actBox').onchange=e=>{const i=+e.target.dataset.act;R.active[i]=e.target.checked?1:0;if(R.active.filter(Boolean).length<2)R.active[i]=1;if(!R.active[S.turn]){S.turn=R.active.indexOf(1);S.seq=[]}changed()};
+$('meBox').onchange=e=>{const t=e.target;R.me[+t.dataset.me]=t.checked?1:0;save();render()};
+
+const start=()=>{load();syncSettings();analyze()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start();
+}
+</script>
