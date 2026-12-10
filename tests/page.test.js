@@ -1,0 +1,10 @@
+const {JSDOM}=require('jsdom');const fs=require('fs');
+const dom=new JSDOM(fs.readFileSync(__dirname+'/../chopaat.html','utf8'),{runScripts:'dangerously',pretendToBeVisual:true});
+const w=dom.window;w.addEventListener('error',e=>console.log('ERR',e.message));const d=w.document;
+const t0=Date.now();
+const poll=setInterval(()=>{const h=d.getElementById('moveHint').textContent;if(!/still/.test(h)){clearInterval(poll);
+ console.log((Date.now()-t0)/1000+'s', d.getElementById('pool').textContent);console.log([...d.querySelectorAll('.mv')].slice(0,4).map(b=>b.textContent.replace(/\s+/g,' ')).join('\n'));console.log(h);
+ d.querySelector('.mv.best').click();setTimeout(()=>{console.log('turn:',d.getElementById('turnName').textContent,'|',d.getElementById('poolHint').textContent);
+  const t=k=>d.querySelector(`#throws button[data-k="${k}"]`).click();
+  t(5);t(5);t(5);console.log(d.getElementById('pool').textContent,'|',d.getElementById('poolHint').textContent);t(0);t(2);
+  setTimeout(()=>{console.log(d.getElementById('pool').textContent,d.querySelectorAll('.mv').length,'moves', d.querySelector('#throws button').disabled);process.exit()},400)},100)}},200);
