@@ -10,9 +10,9 @@ const feats=E.evalX||((R,D,pos,c)=>{throw new Error('engine has no evalX')});
 // self-play: record each side's feature row at random turns, then the winning side
 const data=[];const r=E.rng(424242),rp=E.rng(99),pick=E.rng(7);
 for(let g=0;g<a.games;g++){const pos=new Int8Array(32);for(let k=0;k<32;k++)pos[k]=(!R.active[k>>3]||k%8>=np)?E.HOME:-1;
-  const act=[0,1,2,3].filter(q=>R.active[q]),st={pos,c:act[g%act.length],chance:0,capUsed:false},rec=[];let win=-1;
-  for(let t=0;t<4000;t++){if(pick()<1/a.every)rec.push(feats(R,D,st.pos,st.c));
-    const c=st.c,caps=E.policyTurn(R,D,st.pos,c,E.turnUnits(R,D,r),rp,st.capUsed);if(E.teamDone(R,st.pos,c)){win=E.teamOf(R,c);break}E.endTurn(R,st,caps)}
+  const act=[0,1,2,3].filter(q=>R.active[q]),st={pos,c:act[g%act.length],chance:0,capUsed:false,cap:0,acc:0},rec=[];let win=-1;
+  for(let t=0;t<4000;t++){if(pick()<1/a.every)rec.push(feats(R,D,st.pos,st.c,st.cap));
+    const c=st.c,u=E.turnUnits(R,D,r),caps=E.playTurn?E.playTurn(R,D,st,u,rp):E.policyTurn(R,D,st.pos,c,u,rp,st.capUsed);if(E.teamDone(R,st.pos,c)){win=E.teamOf(R,c);break}E.endTurn(R,st,caps)}
   for(const x of rec)data.push({x,win})}
 const split=Math.floor(data.length*.8),tr=data.slice(0,split),te=data.slice(split),nf=data[0].x.find(Boolean).length;
 // multinomial logit over sides: P(side t wins) = exp(w.x_t) / sum exp(w.x_s)

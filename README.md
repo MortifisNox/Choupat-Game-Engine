@@ -20,6 +20,7 @@ Published artifact: https://claude.ai/artifact/BVLAghmCWNeQWXUVNUCVoV
 - `tests/page.test.js` - runs the page headlessly with jsdom (`npm i --no-save jsdom@24.1.0`, then `node tests/page.test.js`)
 - `tests/edit.test.js` - checks the board editor (seating, stacking, middle-lane direction) with jsdom
 - `tests/hand.test.js` - checks moving pieces by hand, ending turns, undo, captures and keyboard entry with jsdom
+- `tests/rules.test.js` - checks the opening-account and barrier rules on the page from saved game states, with jsdom
 - `tests/phone.test.js` - runs the page in headless Chrome at phone sizes: background worker, near-miss taps, everything on one screen (`npm i --no-save playwright-core@1.48.2`; set `CHROME=` if Chrome is not at `/usr/bin/google-chrome`)
 
 ## Playing on a phone
@@ -43,7 +44,7 @@ The engine simulates games in a background worker, so the page stays responsive 
 1. **Plans** - every distinct way to play the turn's numbers is generated (all orders, all pieces, sums on one piece), keeping only plans that use as many numbers as possible when the must-use rule is on. Plans are ranked by a quick score: progress, danger from enemy pieces behind (the chance their next throws hit the square), pairs that cannot be hit, captures and the bonus turn a capture earns.
 2. **Simulation** - the best 10 plans are each played forward many times (Quick 600, Strong 2000, Deep 6000 per option): 16 turns of play with every side using a fast playing style that follows the same rules (including must-use and captures that need two numbers on one piece), then a learned evaluation scores who is ahead. Playing whole games out was tried and is too random to tell close plans apart. Every plan sees the same throws, and options that are clearly behind stop early.
 3. **Tuning** - the playing style's weights were tuned by self-play under the current rules (high numbers to come out, 4 pieces each with 3-4 players), separately for 2-player, free-for-all and partner games; the biggest lesson was that a piece stuck in the centre is a real cost. The evaluation (11 features: distance left and how it is spread, hit risk, turn order, pieces in the centre, home, past the yellow square and in the start lane) was refitted on self-play positions for each kind of game.
-4. **Measured strength** - playing one seat against the tuned fast playing style at Quick (300 simulations per option), the advisor wins 64% of 2-player games, 34% of 4-player free-for-all games (an even share is 25%) and 55% of partner games where only its own colour uses the advisor (`tools/arena.js`, 480 games each). The opponent here is the tuned style, which is itself much stronger than the old one; Strong and Deep think longer than this.
+4. **Measured strength** - playing one seat against the tuned fast playing style at Quick (300 simulations per option), the advisor wins 84% of 2-player games and 43% of 4-player free-for-all games (an even share is 25%), with every house rule on (`tools/arena.js`, 400 games each). Refitting the evaluation for the capture-before-home rule alone raised the 2-player figure from 76% to 84% on the same dice. (Earlier rules: 55% of partner games where only its own colour uses the advisor.) The opponent here is the tuned style, which is itself much stronger than the old one; Strong and Deep think longer than this.
 
 ## Editing the board
 
@@ -54,6 +55,7 @@ Tap **Edit board** to mirror a real cloth:
 - **Middle lane** - your own middle lane is used going out and coming home. A piece placed there gets **Going out** / **Coming home** buttons, and the board shows its direction with a small arrow.
 - **Send home / Send to centre** - one tap for a picked-up piece.
 - Edit board moves any piece of any colour anywhere, whoever's turn it is: use it for anything the turn-by-turn flow cannot record.
+- Edit board also has a tick box per colour for **Captured** (the middle lane is open) and, with two throwers, **1st** / **2nd open** (each thrower's account). The app keeps these up to date as you play; use them to set up a game already under way.
 
 ## Family rules built in
 
@@ -61,13 +63,17 @@ Tap **Edit board** to mirror a real cloth:
 - Mouths up -> move: 0->7, 1->11+1, 2->2, 3->3, 4->4, 5->25+1, 6->30+1, 7->14.
 - High throws (7, 11, 25, 30, 14) throw again. Keep throwing until a 2, 3 or 4, then play all the numbers in any order on any pieces.
 - Three of the same high number in a row are cancelled, their +1s too, but you still throw again. Only those three go: 25, 30, 30, 30, 25, 3 plays as 25, 25, 3.
-- Only 11, 25 or 30 (the throws that come with a +1) can bring a piece out of the centre, and that throw's +1 is lost; 7 and 14 cannot bring a piece out (it cannot be played first to dodge this; switch the rule off in settings). A piece coming out is placed on the first square of its middle lane and counts on from there, so a 25 lands 25 squares past that first square (25 then 3 reaches the green square on the next arm). Otherwise the +1 is just one more number to play, on any piece.
+- Only 11, 25 or 30 (the throws that come with a +1) can bring a piece out of the centre, and that throw's +1 is the pass: it is used up to bring the piece out, so once the +1 has been played on anything else, that throw cannot bring a piece out. 7 and 14 cannot bring a piece out (switch the rule off in settings). A piece coming out is placed on the first square of its middle lane and counts on from there, so a 25 lands 25 squares past that first square (25 then 3 reaches the green square on the next arm). Otherwise the +1 is just one more number to play, on any piece.
 - Route: down your own middle lane, anticlockwise round the outside, back up the middle lane home.
-- Green squares (4th from the end on the outside columns) are safe: nobody is captured there, and an odd number of opponent pieces can be shared.
+- Green squares (4th from the end on the outside columns) are safe: nobody is captured there, and pieces of opposing sides never share one: any opponent piece on a green square blocks it (switch off in settings to let an odd number of opponent pieces share it).
+- While a side has pieces in the centre, every +1 must bring one out (with its 11, 25 or 30) whenever it can; it only becomes free once the centre is empty or the piece cannot come out (its landing square is blocked). With 25+1 twice and one piece in the centre, only one +1 is owed.
+- No middle lane before a capture: until a side has captured at least one opponent piece (either partner's capture counts), its pieces cannot enter their middle lane to go home. They stop on the last green square before it and wait. A capture opens the lane at once, even part-way through a throw, and it stays open for the game.
+- The barrier: if a side that has not captured is left at the end of a throw with a number that fits nowhere only because of that barrier (some piece could play it if the lane were open), every one of its pieces on the board goes back to the centre. A number stopped by anything else (an opponent's pair, no +1 to bring a piece out) is just lost.
+- Two throwers per side: each thrower has their own account and cannot move pieces on the board until they have brought a piece out themselves. Their account opens the moment the piece comes out (the rest of that throw can then move board pieces) and stays open for the game.
 - Yellow square (3rd from the end on the middle lane): a piece at or before it that overshoots home goes crazy and runs another lap. If 11, 25 or 30 sent it crazy, that throw's +1 is lost (it cannot be played first to dodge this; switch off in settings). Past it, any number that does not overshoot home can be played (+1, 2, 3, 4 or sums of them); a number that would overshoot cannot be played on that piece.
 - Only the +1 captures: landing with the +1 as the last step on an odd number of opponent pieces (1, 3, ...) off the green squares sends them all back to the centre and gives one bonus turn, at most once per turn. No other number can land on such a square (switch the rule off in settings).
 - A piece captured on the outermost square of its own middle lane (the end of the middle row) while going home sends every piece of its colour still on the board back to the centre; pieces already home stay home. A piece on that square going out is captured on its own as usual.
-- An even number of opponent pieces (2, 4, ...) on a square blocks it: nobody can land there, green squares included. So an even stack of your own pieces cannot be hit. With partners, both partners' pieces count together.
+- An even number of opponent pieces (2, 4, ...) on a square blocks it: nobody can land there. So an even stack of your own pieces cannot be hit. With partners, both partners' pieces count together.
 
 ## Assumptions still to confirm
 

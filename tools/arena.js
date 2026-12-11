@@ -10,19 +10,21 @@ const baseR=m=>({vals:[7,11,2,3,4,25,30,14],plus:[0,1,0,0,0,1,1,0],again:[1,1,0,
 
 // one advisor decision, exactly as the page makes it (opts: N sims per option, K options, any simInit overrides)
 function advise(E,R,D,st,units,opts){
-  const S={pos:Array.from(st.pos),turn:st.c,chance:st.chance,capUsed:st.capUsed,hcaps:0};
+  const S={pos:Array.from(st.pos),turn:st.c,chance:st.chance,capUsed:st.capUsed,hcaps:0,cap:st.cap|0,acc:st.acc|0},f=E.flagsOf?E.flagsOf(R,st):3;
   if(E.advise)return E.advise(R,S,units,opts);
-  let pls=E.plansPool(R,D,Int8Array.from(st.pos),st.c,units,!st.capUsed);if(!pls.length)return null;if(pls.length===1)return pls[0];
+  let pls=E.plansPool(R,D,Int8Array.from(st.pos),st.c,units,!st.capUsed,f);if(!pls.length)return null;if(pls.length===1)return pls[0];
   pls=pls.slice(0,opts.K||10);const x=E.simInit(R,S,pls,opts.N||300);if(opts.T)x.T=opts.T;while(!x.fin)E.simRun(x,1e9);
   let b=0,bv=-1;x.res.forEach((r,i)=>{if(r.out)return;const v=r.w/r.n;if(v>bv){bv=v;b=i}});return pls[b]}
 
 function play(E,R,g,opts){const D=E.derive(R),act=[0,1,2,3].filter(q=>R.active[q]);
   const me=act[g%act.length],first=act[((g/act.length)|0)%act.length];
   const pos=new Int8Array(32);for(let k=0;k<32;k++)pos[k]=(!R.active[k>>3]||k%8>=MODES[opts.mode].np)?E.HOME:-1;
-  const st={pos,c:first,chance:0,capUsed:false},r=E.rng(1000003*g+17),rp=E.rng(7777*g+5),RM=Object.assign({},R,{me:[0,1,2,3].map(q=>q===me?1:0)});
+  const st={pos,c:first,chance:0,capUsed:false,cap:0,acc:0},r=E.rng(1000003*g+17),rp=E.rng(7777*g+5),RM=Object.assign({},R,{me:[0,1,2,3].map(q=>q===me?1:0)});
   for(let t=0;t<4000;t++){const c=st.c,units=E.turnUnits(R,D,r);let caps=0;
-    if(E.teamOf(R,c)===E.teamOf(R,me)&&(c===me||opts.both)){const pl=advise(E,RM,D,st,units,opts);if(pl){st.pos.set(pl.pos);caps=pl.caps}}
-    else caps=E.policyTurn(R,D,st.pos,c,units,rp,st.capUsed);
+    if(E.teamOf(R,c)===E.teamOf(R,me)&&(c===me||opts.both)){const pl=advise(E,RM,D,st,units,opts);
+      if(pl){st.pos.set(pl.pos);caps=pl.caps;if(E.markTurn)E.markTurn(R,st,caps,pl.ent)}
+      else if(E.doomed&&E.doomed(R,st.pos,c,units,E.flagsOf(R,st)))E.doom(st.pos,c)}// nothing playable: the barrier rule may still apply
+    else caps=E.playTurn?E.playTurn(R,D,st,units,rp):E.policyTurn(R,D,st.pos,c,units,rp,st.capUsed);
     if(E.teamDone(R,st.pos,c))return E.teamOf(R,c)===E.teamOf(R,me)?1:0;
     E.endTurn(R,st,caps)}
   return 0}
