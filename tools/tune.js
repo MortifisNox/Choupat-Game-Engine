@@ -27,7 +27,7 @@ if(isMainThread){
   const act=[0,1,2,3].filter(q=>R.active[q]);let wins=0,n=0;
   for(let g=workerData.w;g<workerData.games;g+=workerData.nw){const me=act[g%act.length];
     const pos=new Int8Array(32);for(let k=0;k<32;k++)pos[k]=(!R.active[k>>3]||k%8>=np)?E.HOME:-1;
-    const st={pos,c:act[((g/act.length)|0)%act.length],chance:0,capUsed:false},ws=[0,1,2,3].map(q=>q===me?workerData.wv:workerData.base);
+    const st={pos,c:act[((g/act.length)|0)%act.length],chance:0,capUsed:false,cap:0,acc:0},ws=[0,1,2,3].map(q=>q===me?workerData.wv:workerData.base);
     const win=E.rollout(R,D,st,E.rng(1000003*g+17),ws,E.rng(7777*g+5));if(win===E.teamOf(R,me))wins++;n++}
   parentPort.postMessage({wins,n});
 }

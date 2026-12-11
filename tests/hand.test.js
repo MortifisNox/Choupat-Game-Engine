@@ -71,6 +71,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   click(piece(0));click(d.querySelector(`#board [data-act=cell][data-cell="${P[0][redIdx-1]}"]`));
   click(d.getElementById('editDone'));
   ok(st().S.pos[8]===gi&&st().S.pos[0]===redIdx-1,'edit board placed both pieces');
+  const fc=d.getElementById('force'),setF=v=>{fc.checked=v;fc.dispatchEvent(new w.Event('change',{bubbles:true}))};
+  setF(false);// Red still has pieces in the centre; with the rule on, the +1 would have to bring one out
   click(d.querySelector('#who2 button[data-c="0"]'));throwK(1);throwK(3);await wait(30);
   ok(/Red/.test(d.getElementById('turnName').textContent),'on Red\'s turn');
   click(piece(0));
@@ -78,6 +80,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   click(cap);await wait(30);s=st();ok(s.S.pos[8]===-1&&s.S.pos[0]===redIdx,'the +1 sends Green back');
   ok(/Captured 1 Green/.test(toast()),'toast reports the capture: '+toast());
   click(d.getElementById('endTurn'));click(d.getElementById('endTurn'));await wait(30);s=st();ok(s.S.turn===0&&s.S.capUsed===true&&!s.S.seq.length,'ending the turn gives Red the bonus throw');
+  ok(s.S.cap&1,'the capture opens the middle lane for Red');
+  // +1 must bring a piece out: with the rule back on, the +1 cannot move a board piece while Red has pieces in the centre
+  setF(true);throwK(5);throwK(3);await wait(30);click(unit(1));click(piece(0));await wait(30);
+  ok(st().S.pos[0]===redIdx&&/must bring it out/.test(toast()),'the +1 must bring a piece out: '+toast());
+  click(d.getElementById('undo'));click(d.getElementById('undo'));await wait(30);ok(!st().S.seq.length&&st().S.turn===0,'undo back to the bonus throw');
 
   // free will: a square no number reaches still takes the piece there, using no number
   throwK(2);await wait(30);click(piece(0));
