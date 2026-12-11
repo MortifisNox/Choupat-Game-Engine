@@ -3,7 +3,7 @@ const {JSDOM}=require('jsdom');const fs=require('fs');
 const html=fs.readFileSync(__dirname+'/../chopaat.html','utf8');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const H=83,rules={vals:[7,11,2,3,4,25,30,14],plus:[0,1,0,0,0,1,1,0],again:[1,1,0,0,0,1,1,1],pUp:.5,teams:false,active:[1,1,1,1],me:[0,0,0,0],tpt:1,strength:600,sv:3,col:[0,1,2,3],must:1,auto:1};
+const H=83,rules={autoOut:0,vals:[7,11,2,3,4,25,30,14],plus:[0,1,0,0,0,1,1,0],again:[1,1,0,0,0,1,1,1],pUp:.5,teams:false,active:[1,1,1,1],me:[0,0,0,0],tpt:1,strength:600,sv:3,col:[0,1,2,3],must:1,auto:1};
 async function page(R,S){const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.test/',
     beforeParse(w){w.localStorage.setItem('chopaat10',JSON.stringify({R:Object.assign({},rules,R),S:Object.assign({np:4,turn:0,chance:0,capUsed:false,seq:[],used:[],hcaps:0},S),hist:[]}))}});
   const w=dom.window,d=w.document;let errs=0;w.addEventListener('error',e=>{errs++;console.log('ERR',e.message)});await wait(150);
@@ -30,4 +30,18 @@ async function page(R,S){const dom=new JSDOM(html,{runScripts:'dangerously',pret
   // a number stopped by an opponent pair is just lost
   {const P=require('../src/engine.js').PATH;const p=pos();p[0]=50;p[1]=p[2]=p[3]=H;const gi=P[1].indexOf(P[0][54]);p[8]=p[9]=gi;
    const g=await page({},{pos:p,cap:0,acc:255});g.throwK(4);await wait(50);const s=g.st();ok(gi>=0&&s.pos[0]===50&&s.turn!==0,'a 4 blocked by an opponent pair is just lost, the piece stays')}
+  // starting over on the page: Red captures Green's only piece on the board, so Green must capture again
+  {const P=require('../src/engine.js').PATH;const p=pos();p[0]=12;p[1]=p[2]=p[3]=H;const gi=P[1].indexOf(P[0][13]);p[8]=gi;const g=await page({},{pos:p,cap:15,acc:255});
+   g.throwK(1);g.throwK(2);await wait(60);g.move(1,0);await wait(40);const s=g.st();
+   ok(s.pos[8]===-1&&!(s.cap&2)&&(s.cap&1),'Green\'s capture is reset once it has nothing on the board');ok(/Green.*no pieces left on the board/.test(g.toast()),'toast says so: '+g.toast())}
+  // compulsory +1, automatic: 30+1 and 11+1 with two pieces in the centre: both come out by themselves
+  {const p=pos();p[0]=40;p[1]=p[2]=-1;p[3]=H;const g=await page({autoOut:1},{pos:p,cap:15,acc:255});g.throwK(6);g.throwK(1);g.throwK(2);await wait(60);const s=g.st();
+   ok(s.pos[1]>=0&&s.pos[2]>=0&&[11,30].every(x=>s.pos.slice(1,3).includes(x)),'30+1 and 11+1 bring both centre pieces out by themselves: '+s.pos.slice(0,3));
+   ok(s.used.filter(x=>x===1).length===2,'both +1s are used up');ok(!g.errs(),'no script errors')}
+  // it matters which number: 25+1 and 11+1 with one piece in the centre is left to the player
+  {const p=pos();p[0]=40;p[1]=-1;p[2]=p[3]=H;const g=await page({autoOut:1},{pos:p,cap:15,acc:255});g.throwK(5);g.throwK(1);g.throwK(2);await wait(60);const s=g.st();
+   ok(s.pos[1]===-1&&!s.used.length&&/must come out/.test(g.toast()),'with a choice of 25 or 11 the player picks: '+g.toast())}
+  // an opponent's turn works the same way
+  {const p=pos();p[8]=40;p[9]=-1;p[10]=p[11]=H;const g=await page({autoOut:1,me:[1,0,0,0]},{pos:p,turn:1,cap:15,acc:255});g.throwK(6);g.throwK(3);await wait(60);const s=g.st();
+   ok(s.pos[9]===30&&s.used.includes(1),'Green (an opponent) brings its piece out by itself too, using its +1')}
   process.exit()})();

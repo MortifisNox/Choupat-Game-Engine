@@ -85,6 +85,12 @@ function doomed(R,pos,c,left,f){if(f&1||R.gate===0||!left.length)return false;le
 function doom(pos,c){let n=0;for(let i=0;i<NP;i++){const k=c*NP+i;if(pos[k]>=0&&pos[k]<HOME){pos[k]=-1;n++}}return n}
 // after a throw: a capture opens the middle lane for the side, bringing a piece out opens the thrower's account
 function markTurn(R,st,caps,entered){if(caps)st.cap=(st.cap|0)|1<<teamOf(R,st.c);if(entered)st.acc=(st.acc|0)|1<<(st.c*2+(st.chance|0))}
+// a colour with no pieces left on the board (all back in the centre; pieces home do not count) has to open its accounts
+// again, and a side with none on the board has to capture again before its middle lane opens
+function resetEmpty(R,st){const pos=st.pos;let on=0;
+  for(let q=0;q<4;q++){if(!R.active[q])continue;let any=false;for(let j=q*NP;j<q*NP+NP;j++){const p=pos[j];if(p>=0&&p<HOME){any=true;break}}
+    if(any)on|=1<<teamOf(R,q);else st.acc=(st.acc|0)&~(3<<(q*2))}
+  for(let q=0;q<4;q++)if(R.active[q]&&!(on>>teamOf(R,q)&1))st.cap=(st.cap|0)&~(1<<teamOf(R,q))}
 // captured pieces k: if one of them was on its TIP square, all its colour's pieces on the board go too
 function wipe(pos,caps){const out=caps.slice();for(const k of caps){if(pos[k]!==TIP)continue;const q=(k/NP)|0;
   for(let j=q*NP;j<q*NP+NP;j++)if(pos[j]>=0&&pos[j]<HOME&&!out.includes(j))out.push(j)}return out}
@@ -265,12 +271,12 @@ function policyTurn(R,D,pos,c,units,r,capUsed,w,f){const occ=new Int8Array(384),
   for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
   return greedyFast(R,D,pos,occ,c,units.slice().sort((x,y)=>y-x),r,w||wOf(R),ens[c],tms[c],capUsed,f)}
 // one policy turn for the side to move in st, keeping st.cap / st.acc up to date (then call endTurn)
-function playTurn(R,D,st,units,r,w){const caps=policyTurn(R,D,st.pos,st.c,units,r,st.capUsed,w,flagsOf(R,st));markTurn(R,st,caps,gEnt);return caps}
+function playTurn(R,D,st,units,r,w){const caps=policyTurn(R,D,st.pos,st.c,units,r,st.capUsed,w,flagsOf(R,st));markTurn(R,st,caps,gEnt);resetEmpty(R,st);return caps}
 // play a game out from st with every side using the fast greedy policy (ws: optional weights per colour).
 // r draws the throws and rp the policy's tie-breaking noise: kept apart so every plan sees exactly the same throws
 function rollout(R,D,st,r,ws,rp){rp=rp||r;const pos=st.pos,occ=new Int8Array(384),{ens,tms}=sides(R);
   for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
-  for(let t=0;t<8000;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,ws?ws[c]:wOf(R),ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);if(teamDone(R,pos,c))return teamOf(R,c);endTurn(R,st,caps)}
+  for(let t=0;t<8000;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,ws?ws[c]:wOf(R),ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);resetEmpty(R,st);if(teamDone(R,pos,c))return teamOf(R,c);endTurn(R,st,caps)}
   let bt=-1,bp=-1e9;for(let q=0;q<4;q++){if(!R.active[q])continue;let s=0;for(let j=0;j<NP;j++)s+=pos[q*NP+j];if(s>bp){bp=s;bt=teamOf(R,q)}}return bt}
 // ---- position evaluation: chance each side wins, from features learned by self-play ----
 // per colour: [distance still to run (centre = 84), pieces home, pieces in the centre, expected squares lost to hits,
@@ -303,7 +309,7 @@ function evalWin(R,D,pos,c,me,w,cap){w=w||EVW[evalMode(R)]||EVW.duo;const X=eval
 // play T turns of the rollout policy from st, then score the position (a finished game scores 1 or 0)
 function rolloutT(R,D,st,r,rp,T,me){const w=wOf(R),pos=st.pos,occ=new Int8Array(384),{ens,tms}=sides(R),tm=teamOf(R,me);
   for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
-  for(let t=0;t<T;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,w,ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);if(teamDone(R,pos,c))return teamOf(R,c)===tm?1:0;endTurn(R,st,caps)}
+  for(let t=0;t<T;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,w,ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);resetEmpty(R,st);if(teamDone(R,pos,c))return teamOf(R,c)===tm?1:0;endTurn(R,st,caps)}
   return evalWin(R,D,pos,st.c,me,null,st.cap)}
 // every distinct way to play the numbers (bonus: the capture bonus is still to be won this turn).
 // Without the must-use rule, stopping early is also a plan.
@@ -325,7 +331,7 @@ function plansPool(R,D,pos,c,units,bonus=true,f=3){PW=wOf(R);const hm=hitMap(R,D
 // S.cap / S.acc: as st.cap / st.acc (hand moves update them as they are made)
 function afterPlan(R,S,pl){const st={pos:Int8Array.from(pl?pl.pos:S.pos),c:S.turn,chance:S.chance|0,capUsed:!!S.capUsed,cap:S.cap|0,acc:S.acc|0};
   const pc=pl?(pl.caps!=null?pl.caps:pl.subs.reduce((a,s)=>a+s.caps.length,0)):0,caps=(S.hcaps|0)+pc;const done=teamDone(R,st.pos,S.turn);
-  markTurn(R,st,pc,pl&&(pl.ent!=null?pl.ent:pl.subs&&pl.subs.some(s=>s.from<0)));endTurn(R,st,caps);return{st,done}}
+  markTurn(R,st,pc,pl&&(pl.ent!=null?pl.ent:pl.subs&&pl.subs.some(s=>s.from<0)));resetEmpty(R,st);endTurn(R,st,caps);return{st,done}}
 // Monte Carlo over candidate plans: each simulation plays a few rounds ahead with the rollout policy, then the learned
 // evaluation scores the position (whole games are too random to tell close plans apart). Every plan sees the same throws,
 // and an option whose paired gap to the best is clearly negative stops early.
@@ -342,4 +348,4 @@ function simRun(x,ms){const t0=Date.now();
       const v=a.done?1:rolloutT(x.R,x.D,a.st,rng(x.i*7919+13),rng(x.i*104729+71),x.T,x.S.turn);r.v[x.i]=v;r.w+=v;r.n++}
     x.i++;if(x.i%25===0)prune(x);if(x.i>=x.N){x.fin=true;gaps(x)}}
   return x}
-if(typeof module!=='undefined')module.exports={doomed,doom,GATE,flagsOf,flagsAfter,markTurn,entriesLeft,allowed,playTurn,TIP,wipe,isHigh,hasPlus,spend,canSpend,evalFeats,evalX,evalWin,EVW,rolloutT,policyTurn,turnUnits,W,WM,wOf,evalMode,hget,HOME,YEL,LAP,NP,PATH,IDX,SAFE,YELC,single,options,applySub,teamAt,teamDone,risk,hitMap,derive,poolOf,plansPool,rollout,afterPlan,endTurn,simInit,simRun,rng,teamOf};
+if(typeof module!=='undefined')module.exports={resetEmpty,doomed,doom,GATE,flagsOf,flagsAfter,markTurn,entriesLeft,allowed,playTurn,TIP,wipe,isHigh,hasPlus,spend,canSpend,evalFeats,evalX,evalWin,EVW,rolloutT,policyTurn,turnUnits,W,WM,wOf,evalMode,hget,HOME,YEL,LAP,NP,PATH,IDX,SAFE,YELC,single,options,applySub,teamAt,teamDone,risk,hitMap,derive,poolOf,plansPool,rollout,afterPlan,endTurn,simInit,simRun,rng,teamOf};

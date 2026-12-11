@@ -22,6 +22,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   click(d.querySelector('#setupBox [data-start]'));
   let s=st();ok(s.S.pos.every((p,k)=>k%8<4?p===-1:p===83)&&s.S.np===4&&s.S.turn===1,'fresh 4-player board: 4 pieces each in the centre, Green to throw first');
   ok(!d.getElementById('sheet').classList.contains('open'),'sheet closes after start');
+  // these checks bring pieces out by hand; the automatic compulsory bring-out is tested at the end
+  const ao=d.getElementById('autoOut'),setAO=v=>{ao.checked=v;ao.dispatchEvent(new w.Event('change',{bubbles:true}))};setAO(false);
 
   // Green throws 25+1 then 3: an opponent turn
   throwK(5);throwK(3);await wait(50);
@@ -123,5 +125,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const au=d.getElementById('auto');au.checked=false;au.dispatchEvent(new w.Event('change',{bubbles:true}));
   click(d.querySelector('#who2 button[data-c="2"]'));throwK(3);await wait(30);ok(st().S.turn===2&&/None of these numbers/.test(d.getElementById('hand').textContent),'with auto end off, a no-move turn waits for End turn');
 
+  // compulsory +1, automatic: Black throws 25+1 then 3 with pieces in the centre; a piece comes out with the 25 by itself
+  setAO(true);const sb=st().S;click(d.querySelector('#who2 button[data-c="3"]'));await wait(30);
+  const blackCen=st().S.pos.slice(24,28).filter(p=>p<0).length;throwK(5);throwK(3);await wait(50);s=st().S;
+  const out=s.pos.slice(24,28).filter(p=>p===25);
+  ok(blackCen>0&&out.length===1&&s.used.slice().sort((x,y)=>x-y).join()==='1,25','the piece comes out with the 25 by itself, and the 25 and its +1 are used: '+s.used.join());
+  ok(/Compulsory \+1/.test(toast()),'toast says why: '+toast());
+  click(d.getElementById('undo'));await wait(30);s=st().S;ok(s.pos.slice(24,28).filter(p=>p<0).length===blackCen&&s.seq.length===2&&!s.used.length,'one Undo takes the automatic move back, keeping the throws');
   ok(!errs,'no script errors');process.exit()
 })();
