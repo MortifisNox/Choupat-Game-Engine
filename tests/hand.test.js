@@ -20,7 +20,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   click(d.getElementById('newg'));ok(!d.getElementById('setupBox').hidden&&d.getElementById('sheet').classList.contains('open'),'new game opens the setup sheet');
   const first=d.querySelector('#setupBox [data-sfirst]');first.value='1';first.dispatchEvent(new w.Event('change',{bubbles:true}));
   click(d.querySelector('#setupBox [data-start]'));
-  let s=st();ok(s.S.pos.every(p=>p===-1)&&s.S.turn===1,'fresh board, Green to throw first');
+  let s=st();ok(s.S.pos.every((p,k)=>k%8<4?p===-1:p===83)&&s.S.np===4&&s.S.turn===1,'fresh 4-player board: 4 pieces each in the centre, Green to throw first');
   ok(!d.getElementById('sheet').classList.contains('open'),'sheet closes after start');
 
   // Green throws 25+1 then 3: an opponent turn
@@ -29,22 +29,21 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(d.getElementById('movesCard').hidden&&d.getElementById('playBtn').hidden,'no engine advice on an opponent turn');
   ok([...d.querySelectorAll('#units button')].map(x=>x.textContent).join()==='25,3,1','numbers to play listed: 25,3,1');
 
-  // piece first: tap a Green piece in the centre; rings show every square the numbers reach, alone or added up
+  // piece first: tap a Green piece in the centre; only the high 25 brings it out (its +1 is lost), then the 3 can carry it on
   const rings=()=>[...d.querySelectorAll('#board [data-act=dest]')].map(g=>g.textContent).sort();
   click(piece(8));ok(!d.querySelector('#hand .mv'),'no option list to read: just tap the board');
-  ok(rings().join()==='1,25,25+1,25+3,25+3+1,3,3+1','any number brings a piece out: rings for 1, 3, 3+1, 25, 25+1, 25+3, 25+3+1: '+rings().join(' | '));
-  click([...d.querySelectorAll('#board [data-act=dest]')].find(g=>g.textContent==='1'));await wait(30);
-  s=st();ok(s.S.pos[8]===0&&s.S.used.join()==='1','Green piece brought out with the 1');
-  ok(rings().length===3,'piece stays picked: rings for 3, 25 and 25+3 next');
-  // tapping a number while a piece is picked plays it on that piece
-  click(unit(25));await wait(30);s=st();ok(s.S.pos[8]===25,'tap 25 moves the picked piece on');
+  ok(rings().join()==='25,25+3','only a high number brings a piece out: rings for 25 and 25+3: '+rings().join(' | '));
+  click([...d.querySelectorAll('#board [data-act=dest]')].find(g=>g.textContent==='25'));await wait(30);
+  s=st();ok(s.S.pos[8]===25&&s.S.used.join()==='25,1','Green piece brought out with the 25, its +1 lost');
+  ok(/\+1 is lost/.test(toast()),'toast says the +1 is lost: '+toast());
+  ok(rings().join()==='3','piece stays picked: ring for the 3 next');
 
   // End turn early needs a second tap because the 3 can still be played
   const end=d.getElementById('endTurn');click(end);ok(st().S.turn===1&&end.dataset.armed==='1','first tap on End turn asks to confirm');
   click(end);await wait(30);s=st();ok(s.S.turn===2&&s.S.seq.length===0&&s.S.used.length===0,'turn passes to Yellow with a clean slate');
 
   // Undo brings back the half-played turn; number first then piece finishes it and the turn ends by itself
-  click(d.getElementById('undo'));await wait(30);s=st();ok(s.S.turn===1&&s.S.pos[8]===25&&s.S.used.join()==='1,25','undo restores the half-played turn');
+  click(d.getElementById('undo'));await wait(30);s=st();ok(s.S.turn===1&&s.S.pos[8]===25&&s.S.used.join()==='25,1','undo restores the half-played turn');
   click(unit(3));ok(unit(3).getAttribute('aria-pressed')==='true','tapping a number arms it');
   ok(d.querySelectorAll('#board [data-act=dest]').length>=1,'armed number shows landing rings for every piece that can use it');
   click(piece(8));await wait(30);s=st();
@@ -54,13 +53,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(/All numbers played/.test(d.getElementById('hand').textContent)&&d.getElementById('endTurn').className==='go','it shows all numbers played and a main End turn button');
   click(d.getElementById('endTurn'));await wait(30);ok(st().S.turn===2,'End turn moves on');
 
-  // a throw with no possible move ends the turn by itself: Yellow has seven pieces home and one on 81, so a 3 overshoots
+  // a throw with no possible move ends the turn by itself: Yellow has three pieces home and one on 81, so a 3 overshoots
   click(d.getElementById('edit'));
-  for(let k=16;k<23;k++){click(piece(k));click(d.querySelector('#editBox [data-home]'))}
-  click(piece(23));click(d.querySelector(`#board [data-act=cell][data-cell="${E.PATH[2][81]}"]`));
-  if(st().S.pos[23]!==81)click(d.querySelector('#editBox [data-dir="in"]'));
+  for(let k=16;k<19;k++){click(piece(k));click(d.querySelector('#editBox [data-home]'))}
+  click(piece(19));click(d.querySelector(`#board [data-act=cell][data-cell="${E.PATH[2][81]}"]`));
+  if(st().S.pos[19]!==81)click(d.querySelector('#editBox [data-dir="in"]'));
   click(d.getElementById('editDone'));
-  ok(st().S.pos.slice(16,24).join()==='83,83,83,83,83,83,83,81','edit board: Yellow seven home, one on 81');
+  ok(st().S.pos.slice(16,24).join()==='83,83,83,81,83,83,83,83','edit board: Yellow three home, one on 81');
   throwK(3);await wait(30);
   ok(st().S.turn===3&&/No move with 3/.test(toast()),'Yellow cannot use a 3 that overshoots home: turn passes to Black');
 
@@ -69,15 +68,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const redIdx=P[0].indexOf(P[1][gi]);ok(redIdx>4,'Green square '+gi+' sits on Red\'s route at '+redIdx);
   click(d.getElementById('edit'));ok(!d.getElementById('editBox').hidden,'edit board shows in the dock');
   click(piece(8));click(d.querySelector(`#board [data-act=cell][data-cell="${P[1][gi]}"]`));
-  click(piece(0));click(d.querySelector(`#board [data-act=cell][data-cell="${P[0][redIdx-4]}"]`));
+  click(piece(0));click(d.querySelector(`#board [data-act=cell][data-cell="${P[0][redIdx-1]}"]`));
   click(d.getElementById('editDone'));
-  ok(st().S.pos[8]===gi&&st().S.pos[0]===redIdx-4,'edit board placed both pieces');
-  click(d.querySelector('#who2 button[data-c="0"]'));throwK(4);await wait(30);
+  ok(st().S.pos[8]===gi&&st().S.pos[0]===redIdx-1,'edit board placed both pieces');
+  click(d.querySelector('#who2 button[data-c="0"]'));throwK(1);throwK(3);await wait(30);
   ok(/Red/.test(d.getElementById('turnName').textContent),'on Red\'s turn');
   click(piece(0));
-  const cap=[...d.querySelectorAll('#board [data-act=dest]')].find(g=>g.textContent==='4');ok(cap&&/ff6b5b/.test(cap.innerHTML),'ring for 4 is red: it captures');
-  click(cap);await wait(30);s=st();ok(s.S.pos[8]===-1&&s.S.turn===0&&s.S.capUsed===true,'Green sent back, turn ends by itself, Red gets the bonus throw');
+  const cap=[...d.querySelectorAll('#board [data-act=dest]')].find(g=>g.textContent==='1');ok(cap&&/ff6b5b/.test(cap.innerHTML),'ring for the +1 is red: it captures');
+  click(cap);await wait(30);s=st();ok(s.S.pos[8]===-1&&s.S.pos[0]===redIdx,'the +1 sends Green back');
   ok(/Captured 1 Green/.test(toast()),'toast reports the capture: '+toast());
+  click(d.getElementById('endTurn'));click(d.getElementById('endTurn'));await wait(30);s=st();ok(s.S.turn===0&&s.S.capUsed===true&&!s.S.seq.length,'ending the turn gives Red the bonus throw');
 
   // free will: a square no number reaches still takes the piece there, using no number
   throwK(2);await wait(30);click(piece(0));
@@ -92,6 +92,21 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
   // my turn still gets the engine
   ok(st().S.turn===0,'back on Red\'s turn');
+
+  // moving a centre piece by hand: the numbers used must include a high one, and its +1 goes too
+  while(st().S.seq.length)click(d.getElementById('undo'));await wait(30);
+  ok(st().S.np===4,'still 4 pieces each after turns have passed');
+  const pieces0=st().S.pos.slice(0,4);const cen=pieces0.findIndex(p=>p<0);ok(cen>=0,'Red has a piece in the centre');
+  throwK(5);throwK(3);await wait(30);click(piece(cen));
+  click(d.querySelector(`#board [data-act=cell][data-cell="${P[0][28]}"]`));await wait(30);
+  s=st();
+  ok(s.S.pos[cen]===28||s.S.turn!==0,'centre piece counted 25 + 3 from the first square: lands on the green square');
+  const u1=(s.S.turn===0?s.S.used:JSON.parse(s.hist[s.hist.length-1]).used).slice().sort((x,y)=>x-y).join();
+  ok(u1==='1,3,25','25 and 3 are used and the +1 is lost: '+u1);
+  while(st().S.used.length||st().S.turn!==0)click(d.getElementById('undo'));await wait(30);
+  click(piece(cen));click(d.querySelector(`#board [data-act=cell][data-cell="${P[0][2]}"]`));await wait(30);
+  ok(st().S.pos[cen]===2&&st().S.used.length===0&&/no number used/.test(toast()),'a 3 cannot bring a piece out: placed by hand with no number used');
+  while(st().S.seq.length)click(d.getElementById('undo'));await wait(30);
 
   // keyboard entry of throws
   d.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'2',bubbles:true}));ok(st().S.seq.join()==='2','key 2 enters a throw');

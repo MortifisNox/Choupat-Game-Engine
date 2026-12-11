@@ -13,6 +13,9 @@ Published artifact: https://claude.ai/artifact/BVLAghmCWNeQWXUVNUCVoV
 - `src/engine.js` - rules, move generation and Monte Carlo engine (also loadable in Node)
 - `src/page.html` - the page; `/*ENGINE*/` marks where the engine is inlined
 - `build.js` - `node build.js` writes `chopaat.html`, the single-file page that gets published
+- `tools/arena.js` - strength arena: the advisor plays whole games against the fast playing style on every core (`node tools/arena.js mode=duo|ffa|team games=480 N=300`)
+- `tools/tune.js` - tunes the playing style's weights by self-play (`node tools/tune.js mode=duo`)
+- `tools/fit.js` - refits the win model on self-play positions (`node tools/fit.js mode=duo`)
 - `tests/engine.test.js` - engine speed, rules and simulator checks (`node tests/engine.test.js`)
 - `tests/page.test.js` - runs the page headlessly with jsdom (`npm i --no-save jsdom@24.1.0`, then `node tests/page.test.js`)
 - `tests/edit.test.js` - checks the board editor (seating, stacking, middle-lane direction) with jsdom
@@ -38,9 +41,9 @@ The engine simulates games in a background worker, so the page stays responsive 
 ## How the engine decides
 
 1. **Plans** - every distinct way to play the turn's numbers is generated (all orders, all pieces, sums on one piece), keeping only plans that use as many numbers as possible when the must-use rule is on. Plans are ranked by a quick score: progress, danger from enemy pieces behind (the chance their next throws hit the square), pairs that cannot be hit, captures and the bonus turn a capture earns.
-2. **Simulation** - the best 10 plans are each played forward many times (Quick 300, Strong 1000, Deep 3000 per option): about 8 rounds of play with every side using a fast playing style that follows the same rules (including must-use and captures that need two numbers on one piece), then a learned evaluation scores who is ahead. Playing whole games out was tried and is too random to tell close plans apart. Every plan sees the same throws, and options that are clearly behind stop early.
-3. **Tuning** - the playing style's weights were tuned by self-play over millions of games, and the evaluation was fitted on self-play positions, separately for 2-player, 4-player and partner games.
-4. **Measured strength** - playing as one side against the fast playing style, the advisor wins about 70% of 2-player games, 69% with partners and 55% of 4-player games (where an even share is 25%).
+2. **Simulation** - the best 10 plans are each played forward many times (Quick 600, Strong 2000, Deep 6000 per option): 16 turns of play with every side using a fast playing style that follows the same rules (including must-use and captures that need two numbers on one piece), then a learned evaluation scores who is ahead. Playing whole games out was tried and is too random to tell close plans apart. Every plan sees the same throws, and options that are clearly behind stop early.
+3. **Tuning** - the playing style's weights were tuned by self-play under the current rules (high numbers to come out, 4 pieces each with 3-4 players), separately for 2-player, free-for-all and partner games; the biggest lesson was that a piece stuck in the centre is a real cost. The evaluation (11 features: distance left and how it is spread, hit risk, turn order, pieces in the centre, home, past the yellow square and in the start lane) was refitted on self-play positions for each kind of game.
+4. **Measured strength** - playing one seat against the tuned fast playing style at Quick (300 simulations per option), the advisor wins 64% of 2-player games, 34% of 4-player free-for-all games (an even share is 25%) and 55% of partner games where only its own colour uses the advisor (`tools/arena.js`, 480 games each). The opponent here is the tuned style, which is itself much stronger than the old one; Strong and Deep think longer than this.
 
 ## Editing the board
 
@@ -54,20 +57,21 @@ Tap **Edit board** to mirror a real cloth:
 
 ## Family rules built in
 
-- 7 cowries, 2 to 4 players, 8 pieces each. Optional partners, and an optional second throw per turn when two people throw for one side.
+- 7 cowries, 2 to 4 players. 8 pieces each with 2 players, 4 each with 3 or 4 players (the engine keeps the unused slots at home, out of play). Optional partners, and an optional second throw per turn when two people throw for one side.
 - Mouths up -> move: 0->7, 1->11+1, 2->2, 3->3, 4->4, 5->25+1, 6->30+1, 7->14.
 - High throws (7, 11, 25, 30, 14) throw again. Keep throwing until a 2, 3 or 4, then play all the numbers in any order on any pieces.
-- Three of the same high number in a row are cancelled, their +1s too, but you still throw again.
-- Any number can bring a piece out of the centre: moving n from the centre lands on the n-th square of the piece's middle lane. The +1 that comes with 11, 25 and 30 is just one more number to play, on any piece.
+- Three of the same high number in a row are cancelled, their +1s too, but you still throw again. Only those three go: 25, 30, 30, 30, 25, 3 plays as 25, 25, 3.
+- Only 11, 25 or 30 (the throws that come with a +1) can bring a piece out of the centre, and that throw's +1 is lost; 7 and 14 cannot bring a piece out (it cannot be played first to dodge this; switch the rule off in settings). A piece coming out is placed on the first square of its middle lane and counts on from there, so a 25 lands 25 squares past that first square (25 then 3 reaches the green square on the next arm). Otherwise the +1 is just one more number to play, on any piece.
 - Route: down your own middle lane, anticlockwise round the outside, back up the middle lane home.
-- Green squares (4th from the end on the outside columns) are safe and can be shared.
-- Yellow square (3rd from the end on the middle lane): a piece at or before it that overshoots home goes crazy and runs another lap. Past it, a number that would overshoot home cannot be played and is lost; only an exact number (often the +1) moves the piece.
-- Landing elsewhere on an odd number of opponent pieces (1, 3, ...) sends them all back to the centre and gives one bonus turn, at most once per turn.
-- An even number of opponent pieces (2, 4, ...) on a square blocks it: nobody can land there, safe square or not. So an even stack of your own pieces cannot be hit. With partners, both partners' pieces count together.
+- Green squares (4th from the end on the outside columns) are safe: nobody is captured there, and an odd number of opponent pieces can be shared.
+- Yellow square (3rd from the end on the middle lane): a piece at or before it that overshoots home goes crazy and runs another lap. If 11, 25 or 30 sent it crazy, that throw's +1 is lost (it cannot be played first to dodge this; switch off in settings). Past it, any number that does not overshoot home can be played (+1, 2, 3, 4 or sums of them); a number that would overshoot cannot be played on that piece.
+- Only the +1 captures: landing with the +1 as the last step on an odd number of opponent pieces (1, 3, ...) off the green squares sends them all back to the centre and gives one bonus turn, at most once per turn. No other number can land on such a square (switch the rule off in settings).
+- A piece captured on the outermost square of its own middle lane (the end of the middle row) while going home sends every piece of its colour still on the board back to the centre; pieces already home stay home. A piece on that square going out is captured on its own as usual.
+- An even number of opponent pieces (2, 4, ...) on a square blocks it: nobody can land there, green squares included. So an even stack of your own pieces cannot be hit. With partners, both partners' pieces count together.
 
 ## Assumptions still to confirm
 
-1. Every number in the pool must be used if it can be (on by default; switch off in settings). When not every number can be used, plans that use the most numbers are required.
-2. A crazed piece continues onto the outside track by the overshoot.
-3. The capture bonus is a fresh turn of throws.
-4. "Two people per side" means that side gets two turns in a row.
+1. A crazed piece continues onto the outside track by the overshoot.
+2. The capture bonus is a fresh turn of throws.
+
+Confirmed: every number must be used if it can be, otherwise as many as possible (switch off in settings); "two people per side" means that side gets two turns in a row.
