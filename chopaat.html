@@ -252,6 +252,7 @@ th{color:var(--mute);font-weight:400}
         <label><input type="checkbox" id="crazy1"> A piece sent crazy by 11, 25 or 30 loses that +1</label>
         <label><input type="checkbox" id="entry"> Only 11, 25 or 30 bring a piece out, and their +1 is lost</label>
         <label><input type="checkbox" id="force"> While pieces are in the centre, every +1 must bring one out</label>
+        <label><input type="checkbox" id="autoOut"> Bring that piece out automatically</label>
         <label><input type="checkbox" id="gate"> No middle lane until your side has captured (pieces wait on the last green square)</label>
         <label><input type="checkbox" id="green1"> Opposing pieces never share a green square</label>
         <label><input type="checkbox" id="acct"> Two throwers: each must bring a piece out before moving pieces on the board</label>
@@ -261,7 +262,7 @@ th{color:var(--mute);font-weight:400}
         <label>Engine strength <select id="strength"><option value="600">Quick</option><option value="2000">Strong</option><option value="6000">Deep (slower)</option></select></label>
       </div>
     </details>
-    <p class="rules card"><b>How to play a turn.</b> Tap the throws in order. Then tap <b>We played this</b> for the plan shown, or move pieces yourself: tap a number then a piece (or a piece then a number, or its glowing ring on the board). The turn ends by itself once nothing is left to play; Undo steps back.<br><br><b>Rules used.</b> 7 cowries; 8 pieces each with 2 players, 4 each with 3 or 4 players. 0 mouths up moves 7 and 7 mouths up moves 14. Pieces come out of the centre down their own middle lane, go anticlockwise round the outside, then back up the middle lane home. High throws (0, 1, 5, 6 and 7 mouths up: 7, 11, 25, 30, 14) let you throw again; keep throwing until a 2, 3 or 4, then play all the numbers in any order on any pieces. Every number must be used if it can be. 11, 25 and 30 each come with an extra 1, played like any other number. Only 11, 25 or 30 (the throws that come with an extra 1) bring a piece out of the centre. The extra 1 is the pass: it is used up to bring the piece out, so once it has been played on anything else that throw can't bring a piece out; 7 and 14 cannot bring a piece out. A piece coming out is placed on the first square of its middle lane and counts on from there (25 then 3 reaches the green square on the next arm). Three of the same high number in a row are cancelled, their 1s too, but you still throw again. A piece at or before the yellow square that overshoots home goes crazy and runs another lap; if 11, 25 or 30 sent it, that throw's extra 1 is lost. Past the yellow square, any number that does not overshoot home can be played; a number that would overshoot cannot be played on that piece. A piece caught on the outermost square of its own middle lane on its way home sends every piece of its colour on the board back to the centre (pieces already home stay). Green squares are safe: nobody is captured there, and pieces of opposing sides never share one (any opponent piece on it blocks it). While a side has pieces in the centre, every +1 must bring one out (with its 11, 25 or 30) whenever it can. A side that has not captured yet cannot enter its middle lane to go home: its pieces stop on the last green square before it and wait there. If such a side is left with a number that fits nowhere only because of that barrier, every one of its pieces on the board goes back to the centre (a number stopped by anything else is just lost). With two throwers per side, each thrower must bring a piece out before they can move pieces on the board. Only the +1 captures: landing with the +1 (as the last step) on an odd number of opponent pieces (1, 3, …) off the green squares sends them all back to the centre; no other number can land there. An even number of opponent pieces (2, 4, …) blocks any square, so an even stack of your own pieces cannot be hit. A capture gives you one bonus throw, at most once per turn. The opening position is a sample. Use New game to set up your own game.</p>
+    <p class="rules card"><b>How to play a turn.</b> Tap the throws in order. Then tap <b>We played this</b> for the plan shown, or move pieces yourself: tap a number then a piece (or a piece then a number, or its glowing ring on the board). The turn ends by itself once nothing is left to play; Undo steps back.<br><br><b>Rules used.</b> 7 cowries; 8 pieces each with 2 players, 4 each with 3 or 4 players. 0 mouths up moves 7 and 7 mouths up moves 14. Pieces come out of the centre down their own middle lane, go anticlockwise round the outside, then back up the middle lane home. High throws (0, 1, 5, 6 and 7 mouths up: 7, 11, 25, 30, 14) let you throw again; keep throwing until a 2, 3 or 4, then play all the numbers in any order on any pieces. Every number must be used if it can be. 11, 25 and 30 each come with an extra 1, played like any other number. Only 11, 25 or 30 (the throws that come with an extra 1) bring a piece out of the centre. The extra 1 is the pass: it is used up to bring the piece out, so once it has been played on anything else that throw can't bring a piece out; 7 and 14 cannot bring a piece out. A piece coming out is placed on the first square of its middle lane and counts on from there (25 then 3 reaches the green square on the next arm). Three of the same high number in a row are cancelled, their 1s too, but you still throw again. A piece at or before the yellow square that overshoots home goes crazy and runs another lap; if 11, 25 or 30 sent it, that throw's extra 1 is lost. Past the yellow square, any number that does not overshoot home can be played; a number that would overshoot cannot be played on that piece. A piece caught on the outermost square of its own middle lane on its way home sends every piece of its colour on the board back to the centre (pieces already home stay). Green squares are safe: nobody is captured there, and pieces of opposing sides never share one (any opponent piece on it blocks it). While a side has pieces in the centre, every +1 must bring one out (with its 11, 25 or 30) whenever it can; the app does this by itself as soon as the throw is entered, for every side, and the +1 is used up. A side that has not captured yet cannot enter its middle lane to go home: its pieces stop on the last green square before it and wait there. A side left with no pieces on the board (all back in the centre; pieces home don't count) loses its capture and its accounts and must win them again. If such a side is left with a number that fits nowhere only because of that barrier, every one of its pieces on the board goes back to the centre (a number stopped by anything else is just lost). With two throwers per side, each thrower must bring a piece out before they can move pieces on the board. Only the +1 captures: landing with the +1 (as the last step) on an odd number of opponent pieces (1, 3, …) off the green squares sends them all back to the centre; no other number can land there. An even number of opponent pieces (2, 4, …) blocks any square, so an even stack of your own pieces cannot be hit. A capture gives you one bonus throw, at most once per turn. The opening position is a sample. Use New game to set up your own game.</p>
   </div>
 </div>
 </div>
@@ -355,6 +356,12 @@ function doomed(R,pos,c,left,f){if(f&1||R.gate===0||!left.length)return false;le
 function doom(pos,c){let n=0;for(let i=0;i<NP;i++){const k=c*NP+i;if(pos[k]>=0&&pos[k]<HOME){pos[k]=-1;n++}}return n}
 // after a throw: a capture opens the middle lane for the side, bringing a piece out opens the thrower's account
 function markTurn(R,st,caps,entered){if(caps)st.cap=(st.cap|0)|1<<teamOf(R,st.c);if(entered)st.acc=(st.acc|0)|1<<(st.c*2+(st.chance|0))}
+// a colour with no pieces left on the board (all back in the centre; pieces home do not count) has to open its accounts
+// again, and a side with none on the board has to capture again before its middle lane opens
+function resetEmpty(R,st){const pos=st.pos;let on=0;
+  for(let q=0;q<4;q++){if(!R.active[q])continue;let any=false;for(let j=q*NP;j<q*NP+NP;j++){const p=pos[j];if(p>=0&&p<HOME){any=true;break}}
+    if(any)on|=1<<teamOf(R,q);else st.acc=(st.acc|0)&~(3<<(q*2))}
+  for(let q=0;q<4;q++)if(R.active[q]&&!(on>>teamOf(R,q)&1))st.cap=(st.cap|0)&~(1<<teamOf(R,q))}
 // captured pieces k: if one of them was on its TIP square, all its colour's pieces on the board go too
 function wipe(pos,caps){const out=caps.slice();for(const k of caps){if(pos[k]!==TIP)continue;const q=(k/NP)|0;
   for(let j=q*NP;j<q*NP+NP;j++)if(pos[j]>=0&&pos[j]<HOME&&!out.includes(j))out.push(j)}return out}
@@ -535,12 +542,12 @@ function policyTurn(R,D,pos,c,units,r,capUsed,w,f){const occ=new Int8Array(384),
   for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
   return greedyFast(R,D,pos,occ,c,units.slice().sort((x,y)=>y-x),r,w||wOf(R),ens[c],tms[c],capUsed,f)}
 // one policy turn for the side to move in st, keeping st.cap / st.acc up to date (then call endTurn)
-function playTurn(R,D,st,units,r,w){const caps=policyTurn(R,D,st.pos,st.c,units,r,st.capUsed,w,flagsOf(R,st));markTurn(R,st,caps,gEnt);return caps}
+function playTurn(R,D,st,units,r,w){const caps=policyTurn(R,D,st.pos,st.c,units,r,st.capUsed,w,flagsOf(R,st));markTurn(R,st,caps,gEnt);resetEmpty(R,st);return caps}
 // play a game out from st with every side using the fast greedy policy (ws: optional weights per colour).
 // r draws the throws and rp the policy's tie-breaking noise: kept apart so every plan sees exactly the same throws
 function rollout(R,D,st,r,ws,rp){rp=rp||r;const pos=st.pos,occ=new Int8Array(384),{ens,tms}=sides(R);
   for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
-  for(let t=0;t<8000;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,ws?ws[c]:wOf(R),ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);if(teamDone(R,pos,c))return teamOf(R,c);endTurn(R,st,caps)}
+  for(let t=0;t<8000;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,ws?ws[c]:wOf(R),ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);resetEmpty(R,st);if(teamDone(R,pos,c))return teamOf(R,c);endTurn(R,st,caps)}
   let bt=-1,bp=-1e9;for(let q=0;q<4;q++){if(!R.active[q])continue;let s=0;for(let j=0;j<NP;j++)s+=pos[q*NP+j];if(s>bp){bp=s;bt=teamOf(R,q)}}return bt}
 // ---- position evaluation: chance each side wins, from features learned by self-play ----
 // per colour: [distance still to run (centre = 84), pieces home, pieces in the centre, expected squares lost to hits,
@@ -573,7 +580,7 @@ function evalWin(R,D,pos,c,me,w,cap){w=w||EVW[evalMode(R)]||EVW.duo;const X=eval
 // play T turns of the rollout policy from st, then score the position (a finished game scores 1 or 0)
 function rolloutT(R,D,st,r,rp,T,me){const w=wOf(R),pos=st.pos,occ=new Int8Array(384),{ens,tms}=sides(R),tm=teamOf(R,me);
   for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
-  for(let t=0;t<T;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,w,ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);if(teamDone(R,pos,c))return teamOf(R,c)===tm?1:0;endTurn(R,st,caps)}
+  for(let t=0;t<T;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,w,ens[c],tms[c],st.capUsed,flagsOf(R,st));markTurn(R,st,caps,gEnt);resetEmpty(R,st);if(teamDone(R,pos,c))return teamOf(R,c)===tm?1:0;endTurn(R,st,caps)}
   return evalWin(R,D,pos,st.c,me,null,st.cap)}
 // every distinct way to play the numbers (bonus: the capture bonus is still to be won this turn).
 // Without the must-use rule, stopping early is also a plan.
@@ -595,7 +602,7 @@ function plansPool(R,D,pos,c,units,bonus=true,f=3){PW=wOf(R);const hm=hitMap(R,D
 // S.cap / S.acc: as st.cap / st.acc (hand moves update them as they are made)
 function afterPlan(R,S,pl){const st={pos:Int8Array.from(pl?pl.pos:S.pos),c:S.turn,chance:S.chance|0,capUsed:!!S.capUsed,cap:S.cap|0,acc:S.acc|0};
   const pc=pl?(pl.caps!=null?pl.caps:pl.subs.reduce((a,s)=>a+s.caps.length,0)):0,caps=(S.hcaps|0)+pc;const done=teamDone(R,st.pos,S.turn);
-  markTurn(R,st,pc,pl&&(pl.ent!=null?pl.ent:pl.subs&&pl.subs.some(s=>s.from<0)));endTurn(R,st,caps);return{st,done}}
+  markTurn(R,st,pc,pl&&(pl.ent!=null?pl.ent:pl.subs&&pl.subs.some(s=>s.from<0)));resetEmpty(R,st);endTurn(R,st,caps);return{st,done}}
 // Monte Carlo over candidate plans: each simulation plays a few rounds ahead with the rollout policy, then the learned
 // evaluation scores the position (whole games are too random to tell close plans apart). Every plan sees the same throws,
 // and an option whose paired gap to the best is clearly negative stops early.
@@ -624,7 +631,7 @@ function tick(x){if(x!==X)return;simRun(x,110);postMessage({job:x.job,res:x.res.
 {
 const COLORS=[{n:'Red',f:'#ff3b4e'},{n:'Green',f:'#24b35f'},{n:'Yellow',f:'#ffd21f'},{n:'Black',f:'#1c1416'}];
 const sample=()=>({pos:[3,15,36,-1,83,83,83,83, 9,44,58,-1,83,83,83,83, 20,27,-1,-1,83,83,83,83, 62,30,12,79,83,83,83,83],np:4,turn:0,chance:0,capUsed:false,seq:[5,1,3],used:[],hcaps:0,cap:15,acc:255});
-const defRules=()=>({vals:[7,11,2,3,4,25,30,14],plus:[0,1,0,0,0,1,1,0],again:[1,1,0,0,0,1,1,1],pUp:.5,teams:false,active:[1,1,1,1],me:[1,0,0,0],tpt:1,strength:2000,sv:3,col:[0,1,2,3],must:1,auto:1,entry:1,cap1:1,crazy1:1,green1:1,force:1,gate:1,acct:1});
+const defRules=()=>({vals:[7,11,2,3,4,25,30,14],plus:[0,1,0,0,0,1,1,0],again:[1,1,0,0,0,1,1,1],pUp:.5,teams:false,active:[1,1,1,1],me:[1,0,0,0],tpt:1,strength:2000,sv:3,col:[0,1,2,3],must:1,auto:1,entry:1,cap1:1,crazy1:1,green1:1,force:1,autoOut:1,gate:1,acct:1});
 const KEY='chopaat10';
 let R,S,pool={units:[],keep:[],done:false},rem=[],hist=[],edit=false,sel=-1,lastK=-1,armU=null,fixOpen=false,results=[],more=0,job=0,D,pick=-1,hits=[],draft=null,shownBest=-1,simI=0,simFin=false;
 // pieces per player: 8 when two play, 4 when three or four play. The engine keeps 8 slots per colour; unused slots stay home, out of play and hidden
@@ -885,14 +892,29 @@ function turnToast(prev,why=''){flash(`${why}${S.turn===prev?`${C(prev).n} throw
 function autoEnd(why){if(R.auto===0||!moveMode()||anyMove())return false;const c=S.turn,n=finishTurn();turnToast(c,n||why);return true}
 function handMove(k,u){if(k<0||u==null)return;const c=S.turn;if(colorOf(k)!==c||!rem.includes(u))return;const s=legal1(S.pos,k,u,rem,F());if(s)applySubs([s])}
 // play one or more steps of the same piece, then keep it picked only if it can still move
-function applySubs(subs){const c=S.turn,k=subs[0].k,capN=[0,0,0,0],f0=F();remember();
+function applySubs(subs,auto){const c=S.turn,k=subs[0].k,capN=[0,0,0,0],f0=F();remember();
   let lost=0;for(const s of subs){S.pos[s.k]=s.to;for(const q of s.caps){S.pos[q]=-1;capN[colorOf(q)]++}S.used.push(s.u);if(s.lose){S.used.push(1);lost++}S.hcaps+=s.caps.length}
   markHand(subs.some(s=>s.caps.length),subs.some(s=>s.from<0));
-  const ls=subs.find(s=>s.lose);afterMove(k,capN,(ls?`${ls.from<0?'Came out':'Went crazy'} with ${ls.u}: its +1 is lost. `:'')+unlockNote(f0))}
+  const ls=subs.find(s=>s.lose);afterMove(k,capN,(auto?`Compulsory +1: brought ${subs.length>1?subs.length+' pieces':'a piece'} out with ${subs.map(s=>s.u).join(' and ')}, ${subs.length>1?'their +1s':'its +1'} used up. `:ls?`${ls.from<0?'Came out':'Went crazy'} with ${ls.u}: its +1 is lost. `:'')+unlockNote(f0))}
+// compulsory +1: as soon as the throw is complete, bring out every piece the +1s owe (any side, yours or an opponent's).
+// When it matters which number brings it out (say 25+1 and 11+1 with one piece in the centre), the choice is left to the
+// player (the engine's plans pick for you). Returns true if it moved anything.
+function autoOut(){if(R.autoOut===0||!moveMode())return false;const c=S.turn,subs=[];let pos=S.pos.slice(),us=rem.slice(),f=F(),mixed=null;
+  for(let g=0;g<8;g++){const m=entriesLeft(R,pos,c,us);if(!m)break;const ci=pos.findIndex((p,k)=>colorOf(k)===c&&p<0);if(ci<0)break;
+    const V=us.filter(u=>u!==1&&hasPlus(R,u)&&single(R,pos,c,ci-c*NP,u,f));if(!V.length)break;
+    if(m<V.length&&V.some(u=>u!==V[0])){mixed=uniq(V);break}
+    const s=legal1(pos,ci,V[0],us,f);if(!s)break;subs.push(s);applySub(pos,s);us=spend(us,s);f=flagsAfter(f,s)}
+  if(subs.length){applySubs(subs,true);if(mixed)flash(`Another piece must come out: with ${mixed.join(' or ')}?`);return true}
+  if(mixed){flash(`A piece must come out with the +1: ${R.me[c]?'the engine\'s plan shows whether to use':'tap the piece and'} ${mixed.join(' or ')}.`,4000)}
+  return false}
 // a capture opens the middle lane for the side; bringing a piece out opens the thrower's account
-function markHand(caps,ent){const st={c:S.turn,chance:S.chance,cap:S.cap,acc:S.acc};markTurn(R,st,caps,ent);S.cap=st.cap;S.acc=st.acc}
+function markHand(caps,ent){const st={c:S.turn,chance:S.chance,cap:S.cap,acc:S.acc,pos:S.pos},c0=S.cap,a0=S.acc;markTurn(R,st,caps,ent);resetEmpty(R,st);S.cap=st.cap;S.acc=st.acc;
+  // someone was left with nothing on the board: say what they lost
+  const two=R.tpt===2&&R.acct!==0,lost=[0,1,2,3].filter(q=>R.active[q]&&q!==S.turn&&((c0>>teamOf(R,q)&1&&!(S.cap>>teamOf(R,q)&1))||(two&&(a0>>(q*2)&3)&&!(S.acc>>(q*2)&3))));
+  if(lost.length)resetMsg=`${lost.map(q=>C(q).n).join(' and ')} ${lost.length>1?'have':'has'} no pieces left on the board: ${[R.gate!==0?'the capture':'',two?'the accounts':''].filter(Boolean).join(' and ')} must be won again. `}
+let resetMsg='';
 function unlockNote(f0){const f=F();return(!(f0&1)&&f&1?'First capture: the middle lane is open. ':'')+(!(f0&2)&&f&2?'Account opened. ':'')}
-function afterMove(k,capN,note=''){const keep=sel>=0&&S.pos[k]!==HOME;armU=null;rem=remaining();sel=keep&&movesFor(k).length?k:-1;save();analyze();
+function afterMove(k,capN,note=''){note+=resetMsg;resetMsg='';const keep=sel>=0&&S.pos[k]!==HOME;armU=null;rem=remaining();sel=keep&&movesFor(k).length?k:-1;save();analyze();
   const ct=capText(capN);if(!autoEnd(note+(ct?`Captured ${ct}. `:'All played. '))&&(ct||note))flash(note+(ct?`Captured ${ct}: back to the centre.`:''))}
 // free will: put the picked piece on any square of its route; numbers that add up to the distance are used up
 function freeMove(k,np){const c=S.turn,p=S.pos[k];if(np===p)return;
@@ -927,7 +949,7 @@ function armNumber(u){if(sel>=0){if(legal1(S.pos,sel,u,rem,F()))return handMove(
 
 /* events */
 $('throws').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;remember();S.seq.push(+b.dataset.k);save();analyze();
-  if(pool.done){$('dock').scrollTop=0;autoEnd(`No move with ${pool.units.join(', ')||'that throw'}. `)}};
+  if(pool.done){$('dock').scrollTop=0;if(autoOut())return;autoEnd(`No move with ${pool.units.join(', ')||'that throw'}. `)}};
 const dropThrow=e=>{const b=e.target.closest('button');if(!b)return;remember();S.seq.splice(+b.dataset.i,1);S.used=[];save();analyze()};
 $('pool').onclick=dropThrow;
 $('fix').onclick=e=>{if(S.used.length){flash('Undo the moves first, then fix the throws.');return}dropThrow(e)};
@@ -1014,7 +1036,7 @@ $('setupBox').onchange=e=>{const t=e.target,d=draft;if(!d)return;
   if(t.dataset.steams)d.teams=t.checked;if(t.dataset.sfirst)d.first=+t.value;if(t.dataset.stpt)d.tpt=+t.value;renderSetup()};
 
 /* settings */
-function syncSettings(){const four=R.active.every(Boolean);if(!four)R.teams=false;$('teams').checked=R.teams;$('teams').disabled=!four;$('tpt').value=R.tpt;$('pup').value=R.pUp;$('strength').value=R.strength;$('must').checked=R.must!==0;$('entry').checked=R.entry!==0;$('cap1').checked=R.cap1!==0;$('crazy1').checked=R.crazy1!==0;$('force').checked=R.force!==0;$('gate').checked=R.gate!==0;$('green1').checked=R.green1!==0;$('acct').checked=R.acct!==0;$('auto').checked=R.auto!==0;
+function syncSettings(){const four=R.active.every(Boolean);if(!four)R.teams=false;$('teams').checked=R.teams;$('teams').disabled=!four;$('tpt').value=R.tpt;$('pup').value=R.pUp;$('strength').value=R.strength;$('must').checked=R.must!==0;$('entry').checked=R.entry!==0;$('cap1').checked=R.cap1!==0;$('crazy1').checked=R.crazy1!==0;$('force').checked=R.force!==0;$('autoOut').checked=R.autoOut!==0;$('autoOut').disabled=R.force===0;$('gate').checked=R.gate!==0;$('green1').checked=R.green1!==0;$('acct').checked=R.acct!==0;$('auto').checked=R.auto!==0;
   const Dd=derive(R);
   $('tbl').innerHTML=R.vals.map((v,k)=>`<tr><td>${k}</td><td><input type="number" min="0" max="82" value="${v}" data-v="${k}" aria-label="Move for ${k} up"></td><td><input type="checkbox" ${R.plus[k]?'checked':''} data-g="${k}" aria-label="${k} up gives +1"></td><td><input type="checkbox" ${R.again[k]?'checked':''} data-a="${k}" aria-label="${k} up throws again"></td><td>${(Dd.P[k]*100).toFixed(1)}%</td></tr>`).join('');
   $('actBox').innerHTML=[0,1,2,3].map(i=>`<label><input type="checkbox" data-act="${i}" ${R.active[i]?'checked':''}>${C(i).n} (${SIDES[i].toLowerCase()})</label>`).join('');
@@ -1027,7 +1049,7 @@ $('must').onchange=e=>{R.must=e.target.checked?1:0;changed()};
 $('entry').onchange=e=>{R.entry=e.target.checked?1:0;changed()};
 $('cap1').onchange=e=>{R.cap1=e.target.checked?1:0;changed()};
 $('crazy1').onchange=e=>{R.crazy1=e.target.checked?1:0;changed()};
-for(const id of['force','gate','green1','acct'])$(id).onchange=e=>{R[id]=e.target.checked?1:0;changed()};
+for(const id of['force','autoOut','gate','green1','acct'])$(id).onchange=e=>{R[id]=e.target.checked?1:0;changed()};
 $('auto').onchange=e=>{R.auto=e.target.checked?1:0;save()};
 $('pup').onchange=e=>{R.pUp=Math.min(.8,Math.max(.2,+e.target.value||.5));changed()};
 $('strength').onchange=e=>{R.strength=+e.target.value;changed()};

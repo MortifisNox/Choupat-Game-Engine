@@ -151,6 +151,16 @@ const tq=E.PATH[0][47];c[8]=E.PATH[1].indexOf(tq);
   const pl=E.plansPool(R,D,b3,0,[14,2],true,2);ok(pl.length&&pl.every(x=>x.doom&&x.pos[0]===-1&&x.pos[1]===-1&&x.pos[2]===-1),'plans: after the 2, the 14 fits nowhere, so every plan ends with the board pieces back in the centre');
   const m=b3.slice();E.policyTurn(R,D,m,0,[14,2],E.rng(3),false,undefined,2);ok(m[0]===-1&&m[1]===-1,'rollout play applies it too: '+Array.from(m.slice(0,3)));
   const m2=b3.slice();E.policyTurn(R,D,m2,0,[14,2],E.rng(3),false,undefined,3);ok(m2[0]>=0,'and not once the side has captured')}
+ // starting over: a colour with no pieces on the board loses its capture and its accounts
+ {const R2=Object.assign({},R,{tpt:2}),b=Int8Array.from(Array(32).fill(H));b[0]=30;b[1]=H;b[8]=-1;b[9]=H;b[16]=40;b[24]=-1;
+  const st={pos:b,c:0,chance:0,cap:15,acc:255};E.resetEmpty(R2,st);
+  ok((st.cap&1)&&(st.cap&4)&&!(st.cap&2)&&!(st.cap&8),'Green and Black have nothing on the board (pieces home do not count): their captures reset, Red and Yellow keep theirs');
+  ok((st.acc&3)===3&&(st.acc>>2&3)===0&&(st.acc>>4&3)===3&&(st.acc>>6&3)===0,'and their accounts close');
+  const RT=Object.assign({},R2,{teams:true}),b2=b.slice();b2[24]=50;const st2={pos:b2,c:0,chance:0,cap:3,acc:255};E.resetEmpty(RT,st2);ok(st2.cap===3,'with partners the side keeps its capture while either partner has a piece on the board');
+  // after a plan that captures Green's last piece on the board
+  const c=Int8Array.from(Array(32).fill(H));c[0]=12;const tq=E.PATH[0][13];c[8]=E.PATH[1].indexOf(tq);c[9]=-1;
+  ok(c[8]>=0&&!E.SAFE[tq],'reset test square is a plain square on both routes');{const pl=E.plansPool(R,D,c,0,[1],true,3)[0];const a=E.afterPlan(R,{pos:c,turn:0,chance:0,capUsed:false,cap:3,acc:255,hcaps:0},pl);
+   ok(pl.caps===1&&!(a.st.cap&2)&&(a.st.cap&1),'capturing Green\'s only piece on the board takes away Green\'s capture')}}
  // whole games still finish with all the rules on
  {let n=0;for(let i=0;i<40;i++){const st={pos:Int8Array.from(Array(32).fill(-1)),c:0,chance:0,capUsed:false,cap:0,acc:0};const w=E.rollout(Object.assign({},R,{tpt:i%2+1}),D,st,E.rng(i+1));if(w>=0&&st.cap)n++}ok(n===40,'40 rollout games from the start finish, with captures recorded: '+n)}
 }
