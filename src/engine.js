@@ -19,54 +19,213 @@ function poolOf(R,seq){const keep=seq.map(()=>true);let last=-1,run=0;
   return{units,keep,done:seq.length>0&&!R.again[seq[seq.length-1]]}}
 function turnUnits(R,D,r){const seq=[];for(let g=0;g<60;g++){const k=drawThrow(D,r);seq.push(k);if(!R.again[k])break}return poolOf(R,seq).units}
 function sums(units,out){out.fill(0);out[0]=1;for(const u of units)for(let d=out.length-1-u;d>=0;d--)if(out[d])out[d+u]=1}
-function derive(R){const n=R.vals.length-1,P=[];const C=(n,k)=>{let x=1;for(let i=1;i<=k;i++)x=x*(n-k+i)/i;return x};
+const DCACHE=new Map();
+// throw odds and reach tables depend only on the cowrie rules, so cache them
+function derive(R){const key=JSON.stringify([R.vals,R.plus,R.again,R.pUp]);if(DCACHE.has(key))return DCACHE.get(key);const n=R.vals.length-1,P=[];const C=(n,k)=>{let x=1;for(let i=1;i<=k;i++)x=x*(n-k+i)/i;return x};
   for(let k=0;k<=n;k++)P.push(C(n,k)*R.pUp**k*(1-R.pUp)**(n-k));
   const cum=[];let s=0;P.forEach(p=>{s+=p;cum.push(s)});const D={P,cum};
-  const REACH=new Float32Array(128),REACH0=new Float32Array(128),t=new Uint8Array(128),r=rng(12345),NS=6000;
-  for(let i=0;i<NS;i++){const u=turnUnits(R,D,r);sums(u,t);for(let d=1;d<128;d++)if(t[d])REACH[d]+=1/NS;
-    const j=u.indexOf(1);if(j>=0){const rest=u.slice();rest.splice(j,1);sums(rest,t);for(let d=0;d<128;d++)if(t[d])REACH0[d]+=1/NS}}
-  D.REACH=REACH;D.REACH0=REACH0;return D}
+  // REACH[d]: chance one turn's numbers can carry a piece exactly d squares (a centre piece needs index+1)
+  const REACH=new Float32Array(128),t=new Uint8Array(128),r=rng(12345),NS=6000;
+  for(let i=0;i<NS;i++){const u=turnUnits(R,D,r);sums(u,t);for(let d=1;d<128;d++)if(t[d])REACH[d]+=1/NS}
+  D.REACH=REACH;DCACHE.set(key,D);return D}
 const teamOf=(R,c)=>R.teams?c%2:c;
 const enemy=(R,a,b)=>teamOf(R,a)!==teamOf(R,b);
 function single(R,pos,c,i,u){const p=pos[c*NP+i];if(p===HOME)return null;let np;
-  if(p<0){if(u!==1)return null;np=0}else{np=p+u;if(np>HOME){if(p>YEL)return null;np-=LAP}}
-  const caps=[];
-  if(np<HOME){const cell=PATH[c][np];if(!SAFE[cell])for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;
-    for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp>=0&&qp<HOME&&PATH[q][qp]===cell)caps.push(q*NP+j)}}}
+  if(p<0)np=u-1;else{np=p+u;if(np>HOME){if(p>YEL)return null;np-=LAP}}
+  let caps=[];
+  if(np<HOME){const cell=PATH[c][np];for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;
+    for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp>=0&&qp<HOME&&PATH[q][qp]===cell)caps.push(q*NP+j)}}
+    if(caps.length%2===0&&caps.length)return null;if(SAFE[cell])caps=[]}
   return{k:c*NP+i,from:p,to:np,caps,u}}
 function options(R,pos,c,u){const out=[],seen=[];for(let i=0;i<NP;i++){const p=pos[c*NP+i];if(seen.includes(p))continue;seen.push(p);const s=single(R,pos,c,i,u);if(s)out.push(s)}return out}
 function applySub(pos,s){pos[s.k]=s.to;for(const k of s.caps)pos[k]=-1}
-function hitMap(R,D,pos,c){const hm=new Float32Array(96);
-  for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;const P=PATH[q];let centre=false;
-    for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp===HOME)continue;if(qp<0){centre=true;continue}
-      for(let d=1;qp+d<=82;d++){const pr=D.REACH[d];if(pr>.002)hm[P[qp+d]]+=pr}}
-    if(centre)for(let d=8;d<=82;d++){const pr=D.REACH0[d];if(pr>.002)hm[P[d]]+=pr}}
-  for(let i=0;i<96;i++){if(SAFE[i])hm[i]=0;else if(hm[i]>1)hm[i]=1}return hm}
-function risk(hm,c,p){if(p<7||p>75||p>=HOME)return 0;return hm[PATH[c][p]]}
-function pv(hm,c,p){if(p<0)return-10;if(p===HOME)return 47;return p*.35-risk(hm,c,p)*(p*.35+14)}
-function scoreSub(hm,c,s,pos){let v=pv(hm,c,s.to)-pv(hm,c,s.from);for(const k of s.caps)v+=pos[k]*.35+14;return v}
+// chance each square gets hit on the next enemy turns, worked out lazily per square (only squares a move looks at);
+// each enemy piece that could reach the square is an independent chance: 1-(1-p1)(1-p2)...
+function hitMap(R,D,pos,c){return{R,D,pos,c,v:new Float32Array(96).fill(-1)}}
+function hget(H,cell){let x=H.v[cell];if(x>=0)return x;x=0;
+  if(!SAFE[cell]){const{R,D,pos,c}=H;
+    for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;const a=IDX[q][cell*2],b=IDX[q][cell*2+1];if(a<0)continue;let centre=false;
+      for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp===HOME)continue;if(qp<0){centre=true;continue}
+        if(a>qp){const pr=D.REACH[a-qp];if(pr>.002)x+=pr-x*pr}if(b>qp){const pr=D.REACH[b-qp];if(pr>.002)x+=pr-x*pr}}
+      if(centre){if(a>=7){const pr=D.REACH[a+1];if(pr>.002)x+=pr-x*pr}if(b>=7){const pr=D.REACH[b+1];if(pr>.002)x+=pr-x*pr}}}}
+  return H.v[cell]=x}
+// pieces of c's side on a cell; an even stack (2, 4, ...) cannot be landed on, so it cannot be hit
+function teamAt(R,pos,c,cell){let n=0;for(let q=0;q<4;q++){if(!R.active[q]||enemy(R,c,q))continue;
+  for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp>=0&&qp<HOME&&PATH[q][qp]===cell)n++}}return n}
+function risk(hm,c,p,n){if(p<7||p>75||p>=HOME)return 0;if(n>0&&n%2===0)return 0;return hget(hm,PATH[c][p])}
+// plan scoring uses the same tuned weights as the rollout policy (W, below)
+const worth=p=>p*W.a+W.t;
+function pv(hm,c,p,n){if(p<0)return W.vc;if(p===HOME)return W.vh;return p*W.a-risk(hm,c,p,n)*W.rk*worth(p)}
+// bonus: the capture bonus turn is still to be won this turn
+function scoreSub(R,hm,c,s,pos,bonus){const on=p=>p>=0&&p<HOME,nf=on(s.from)?teamAt(R,pos,c,PATH[c][s.from]):0,nt=on(s.to)?teamAt(R,pos,c,PATH[c][s.to])+1:0;
+  let v=pv(hm,c,s.to,nt)-pv(hm,c,s.from,nf);
+  if(nf>1)v+=(nf-1)*(risk(hm,c,s.from,nf)-risk(hm,c,s.from,nf-1))*W.rk*worth(s.from);
+  if(nt>1)v+=(nt-1)*(risk(hm,c,s.to,nt-1)-risk(hm,c,s.to,nt))*W.rk*worth(s.to);
+  if(s.caps.length){for(const k of s.caps)v+=worth(pos[k])*W.cw;if(bonus)v+=W.cb}return v}
 const uniq=a=>a.filter((x,i)=>a.indexOf(x)===i);
-function greedyPlay(R,D,pos,c,units,r){const hm=hitMap(R,D,pos,c);units=units.slice();let caps=0;
-  for(;;){let best=null,bs=-1e9,cand=[];
-    for(const u of uniq(units))for(const s of options(R,pos,c,u)){cand.push(s);const x=scoreSub(hm,c,s,pos)+r()*.3;if(x>bs){bs=x;best=s}}
-    if(!best)break;if(r()<.04)best=cand[(r()*cand.length)|0];
-    caps+=best.caps.length;applySub(pos,best);units.splice(units.indexOf(best.u),1)}
+// ---- fast rollout core: square occupancy is kept per colour, so no move scans all 32 pieces ----
+// policy weights (tuned by self-play): a per square of progress, vc a piece in the centre, vh a piece home,
+// t extra cost of losing a piece, rk risk scale, cb the capture bonus turn, cw capture scale, nz noise,
+// cmb look for captures that need two or more numbers on one piece
+const W={a:.35,vc:0,vh:47,t:14,rk:.4,cb:20,cw:1,nz:.3,cmb:1};
+const HV=new Float32Array(96),HS=new Int32Array(96);let HST=0,TOT=0,LEFT=0;
+let gD,gPos,gOcc,gC,gW,gEns,gTms,gP,gCU;// the turn being played
+function hitF(cell){if(HS[cell]===HST)return HV[cell];let x=0;
+  if(!SAFE[cell]){const pos=gPos,RE=gD.REACH;
+    for(let e=0;e<gEns.length;e++){const q=gEns[e],a=IDX[q][cell*2],b=IDX[q][cell*2+1];if(a<0)continue;let centre=false;
+      for(let j=q*NP,J=j+NP;j<J;j++){const qp=pos[j];if(qp===HOME)continue;if(qp<0){centre=true;continue}
+        if(a>qp){const pr=RE[a-qp];if(pr>.002)x+=pr-x*pr}if(b>qp){const pr=RE[b-qp];if(pr>.002)x+=pr-x*pr}}
+      if(centre){if(a>=7){const pr=RE[a+1];if(pr>.002)x+=pr-x*pr}if(b>=7){const pr=RE[b+1];if(pr>.002)x+=pr-x*pr}}}}
+  HS[cell]=HST;HV[cell]=x;return x}
+function sides(R){const ens=[],tms=[];for(let c=0;c<4;c++){ens.push([]);tms.push([]);for(let q=0;q<4;q++)if(R.active[q])(enemy(R,c,q)?ens:tms)[c].push(q)}return{ens,tms}}
+function ownAt(cell){let m=0;for(let e=0;e<gTms.length;e++)m+=gOcc[gTms[e]*96+cell];return m}
+function enAt(cell){let m=0;for(let e=0;e<gEns.length;e++)m+=gOcc[gEns[e]*96+cell];return m}
+function rskF(p,m){return p<7||p>75||(m>0&&!(m&1))?0:hitF(gP[p])*gW.rk}
+function worF(p){return p*gW.a+gW.t}
+function pvF(p,m){return p<0?gW.vc:p===HOME?gW.vh:p*gW.a-rskF(p,m)*worF(p)}
+function capVal(cell){let v=0;for(let e=0;e<gEns.length;e++){const q=gEns[e];for(let j=q*NP,J=j+NP;j<J;j++){const qp=gPos[j];if(qp>=0&&qp<HOME&&PATH[q][qp]===cell)v+=worF(qp)}}return v}
+function stepTo(p,u){if(p===HOME)return-9;if(p<0)return u-1;let np=p+u;if(np>HOME){if(p>YEL)return-9;np-=LAP}return np}
+// heuristic gain of moving a piece p -> np (ec: enemies captured there, bonus: the capture bonus is still to come)
+function moveVal(p,np,ec,bonus){return fromVal(p)+toVal(np,ec,bonus)}
+// the part of a move's value that depends only on the square it leaves / only on the square it reaches
+function fromVal(p){const nf=p>=0&&p<HOME?ownAt(gP[p]):0;let v=-pvF(p,nf);if(nf>1)v+=(nf-1)*(rskF(p,nf)-rskF(p,nf-1))*worF(p);return v}
+function toVal(np,ec,bonus){const nt=np<HOME?ownAt(gP[np])+1:0;let v=pvF(np,nt);
+  if(nt>1)v+=(nt-1)*(rskF(np,nt-1)-rskF(np,nt))*worF(np);
+  if(ec)v+=capVal(gP[np])*gW.cw+(bonus?gW.cb:0);return v}
+// legal landing: returns enemies captured (0 if none or safe), or -1 if blocked by an even enemy stack
+function landing(np){if(np>=HOME)return 0;const cell=gP[np],e=enAt(cell);if(e&&!(e&1))return-1;return SAFE[cell]?0:e}
+function doMove(k,np){const p=gPos[k],c=gC;let caps=0;if(p>=0&&p<HOME)gOcc[c*96+gP[p]]--;gPos[k]=np;
+  if(np<HOME){const cell=gP[np];gOcc[c*96+cell]++;if(!SAFE[cell]&&enAt(cell)&1)
+    for(let e=0;e<gEns.length;e++){const q=gEns[e];for(let j=q*NP,J=j+NP;j<J;j++){const qp=gPos[j];if(qp>=0&&qp<HOME&&PATH[q][qp]===cell){gPos[j]=-1;gOcc[q*96+cell]--;caps++}}}}
   return caps}
+function greedyCore(us,r,caps){let n=us.length,tot=0;const base=gC*NP,pos=gPos,nz=gW.nz;
+  for(;;){let bs=-1e9,bv=0,bk=-1,bnp=0,bui=0;const bonus=!caps&&!gCU;
+    for(let k=base;k<base+NP;k++){const p=pos[k];if(p===HOME)continue;let dup=false;for(let j=base;j<k;j++)if(pos[j]===p){dup=true;break}if(dup)continue;
+      let fv=0,fs=false;
+      for(let ui=0;ui<n;ui++){const u=us[ui];if(ui&&us[ui-1]===u)continue;
+        const np=stepTo(p,u);if(np<0)continue;const ec=landing(np);if(ec<0)continue;if(!fs){fv=fromVal(p);fs=true}
+        const v=fv+toVal(np,ec,bonus),x=v+r()*nz;if(x>bs){bs=x;bv=v;bk=k;bnp=np;bui=ui}}}
+    if(bk<0)break;caps+=doMove(bk,bnp);tot+=bv;us.splice(bui,1);n--}
+  TOT=tot;LEFT=n;return caps}
+// best capture that needs two or more numbers on one piece (no crazy laps); every stop on the way must be legal.
+// MS[d]: a set of 2+ numbers adding to d (a centre piece needs index+1)
+const MS=new Int16Array(512),MSUM=new Int16Array(128),MBITS=new Int8Array(128);
+function findCombo(us){const n=Math.min(us.length,7),base=gC*NP;let tot=0;for(let b=0;b<n;b++)tot+=us[b];
+  MS.fill(0,0,tot+1);
+  for(let m=1;m<(1<<n);m++){const lb=31-Math.clz32(m&-m),pm=m&(m-1);MSUM[m]=MSUM[pm]+us[lb];MBITS[m]=MBITS[pm]+1;if(MBITS[m]<2)continue;const d=MSUM[m];
+    if(!MS[d]||MBITS[m]<MBITS[MS[d]])MS[d]=m}
+  let best=0,bk=-1,bm=0;
+  for(let k=base;k<base+NP;k++){const p=gPos[k];if(p===HOME)continue;let dup=false;for(let j=base;j<k;j++)if(gPos[j]===p){dup=true;break}if(dup)continue;
+    const lo=p<0?7:p+1,hi=Math.min((p<0?-1:p)+tot,82);
+    for(let q=lo;q<=hi;q++){const cell=gP[q];if(SAFE[cell])continue;const e=enAt(cell);if(!(e&1))continue;const m=MS[q-p];if(!m)continue;
+      const v=capVal(cell);if(v>best&&pathOk(p,m,us)){best=v;bk=k;bm=m}}}
+  return bk<0?null:{k:bk,order:comboOrder(bm,us)}}
+function comboOrder(m,us){const o=[];for(let b=0;b<7;b++)if(m>>b&1)o.push(us[b]);return o}
+function pathOk(p,m,us){const o=comboOrder(m,us);let q=p;for(let t=0;t<o.length-1;t++){q=stepTo(q,o[t]);if(q<0||landing(q)<0)return false}return true}
+// must-use rule in rollouts: when greedy leaves numbers unplayed, search (within a budget) for a way to play more of them,
+// keeping the best-scoring plan among those that use the most numbers
+const P0=new Int8Array(32),O0=new Int8Array(384),SB=[],OB=[],SEQK=new Int8Array(16),SEQN=new Int8Array(16),BK=new Int8Array(16),BN=new Int8Array(16);let BU=-1,BV=0,BL=0,NODES=0;
+for(let d=0;d<16;d++){SB.push(new Int8Array(32));OB.push(new Int8Array(384))}
+function dfsUse(us,d,v,caps){if(++NODES>600||d>14)return;const base=gC*NP,pos=gPos;let any=false;
+  for(let ui=0;ui<us.length;ui++){const u=us[ui];if(ui&&us[ui-1]===u)continue;
+    for(let k=base;k<base+NP;k++){const p=pos[k];if(p===HOME)continue;let dup=false;for(let j=base;j<k;j++)if(pos[j]===p){dup=true;break}if(dup)continue;
+      const np=stepTo(p,u);if(np<0)continue;const ec=landing(np);if(ec<0)continue;any=true;
+      const mv=moveVal(p,np,ec,!caps&&!gCU);SB[d].set(pos);OB[d].set(gOcc);const cp=doMove(k,np);SEQK[d]=k;SEQN[d]=np;
+      const rest=us.slice();rest.splice(ui,1);dfsUse(rest,d+1,v+mv,caps+cp);pos.set(SB[d]);gOcc.set(OB[d]);if(NODES>600)return}}
+  if(!any){if(d>BU||(d===BU&&v>BV)){BU=d;BV=v;BL=d;BK.set(SEQK.subarray(0,d));BN.set(SEQN.subarray(0,d))}}}
+// is there any way to play more than `need-1` numbers? (cheap: stops at the first one found)
+function dfsMore(us,d,need){if(d>=need)return true;if(++NODES>4000||d>14)return false;const base=gC*NP,pos=gPos;
+  for(let ui=0;ui<us.length;ui++){const u=us[ui];if(ui&&us[ui-1]===u)continue;
+    for(let k=base;k<base+NP;k++){const p=pos[k];if(p===HOME)continue;let dup=false;for(let j=base;j<k;j++)if(pos[j]===p){dup=true;break}if(dup)continue;
+      const np=stepTo(p,u);if(np<0||landing(np)<0)continue;SB[d].set(pos);OB[d].set(gOcc);doMove(k,np);
+      const rest=us.slice();rest.splice(ui,1);const ok=dfsMore(rest,d+1,need);pos.set(SB[d]);gOcc.set(OB[d]);if(ok)return true;if(NODES>4000)return false}}
+  return false}
+function mustFix(us0,pos0,occ0,used,caps){if(used>=us0.length)return caps;
+  const pos=gPos,occ=gOcc,posG=pos.slice(),occG=occ.slice();pos.set(pos0);occ.set(occ0);NODES=0;
+  if(!dfsMore(us0,0,used+1)){pos.set(posG);occ.set(occG);return caps}
+  BU=-1;BV=-1e9;NODES=0;dfsUse(us0,0,0,0);
+  if(BU<=used){pos.set(posG);occ.set(occG);return caps}
+  let c2=0;for(let t=0;t<BL;t++)c2+=doMove(BK[t],BN[t]);return c2}
+// one turn of the rollout policy; when a multi-number capture exists, both ways of playing the turn are scored and the better kept
+function greedyFast(R,D,pos,occ,c,us,r,w,ens,tms,capUsed){HST++;gD=D;gPos=pos;gOcc=occ;gC=c;gW=w;gEns=ens;gTms=tms;gP=PATH[c];gCU=capUsed;
+  if(R.must!==0&&us.length>1){const us0=us.slice(),n0=us.length;P0.set(pos);O0.set(occ);const caps=greedyTurn(us,r,capUsed);
+    return LEFT?mustFix(us0,P0,O0,n0-LEFT,caps):caps}
+  return greedyTurn(us,r,capUsed)}
+function greedyTurn(us,r,capUsed){const pos=gPos,occ=gOcc,w=gW;
+  const cb=w.cmb&&us.length>1?findCombo(us):null;if(!cb)return greedyCore(us,r,0);
+  const pos0=pos.slice(),occ0=occ.slice(),us0=us.slice();let tB=0,capsB=0;
+  for(const u of cb.order){const p=pos[cb.k],np=stepTo(p,u),ec=landing(np);tB+=moveVal(p,np,ec,!capsB&&!capUsed);capsB+=doMove(cb.k,np);us.splice(us.indexOf(u),1)}
+  capsB=greedyCore(us,r,capsB);tB+=TOT;const leftB=LEFT,posB=pos.slice(),occB=occ.slice();
+  pos.set(pos0);occ.set(occ0);const capsA=greedyCore(us0,r,0);if(TOT>=tB)return capsA;
+  pos.set(posB);occ.set(occB);LEFT=leftB;return capsB}
 function nextTurn(R,c){for(let i=1;i<=4;i++){const q=(c+i)%4;if(R.active[q])return q}return c}
 function endTurn(R,st,caps){if(caps&&!st.capUsed){st.capUsed=true;return}st.capUsed=false;if(R.tpt===2&&!st.chance){st.chance=1;return}st.chance=0;st.c=nextTurn(R,st.c)}
 function teamDone(R,pos,c){for(let q=0;q<4;q++){if(!R.active[q]||teamOf(R,q)!==teamOf(R,c))continue;for(let j=0;j<NP;j++)if(pos[q*NP+j]!==HOME)return false}return true}
-function rollout(R,D,st,r){const pos=st.pos;
-  for(let t=0;t<8000;t++){const c=st.c;const caps=greedyPlay(R,D,pos,c,turnUnits(R,D,r),r);if(teamDone(R,pos,c))return teamOf(R,c);endTurn(R,st,caps)}
+// one turn of the rollout policy on pos (used by tests and tuning)
+function policyTurn(R,D,pos,c,units,r,capUsed,w){const occ=new Int8Array(384),{ens,tms}=sides(R);
+  for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
+  return greedyFast(R,D,pos,occ,c,units.slice().sort((x,y)=>y-x),r,w||W,ens[c],tms[c],capUsed)}
+// play a game out from st with every side using the fast greedy policy (ws: optional weights per colour).
+// r draws the throws and rp the policy's tie-breaking noise: kept apart so every plan sees exactly the same throws
+function rollout(R,D,st,r,ws,rp){rp=rp||r;const pos=st.pos,occ=new Int8Array(384),{ens,tms}=sides(R);
+  for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
+  for(let t=0;t<8000;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,ws?ws[c]:W,ens[c],tms[c],st.capUsed);if(teamDone(R,pos,c))return teamOf(R,c);endTurn(R,st,caps)}
   let bt=-1,bp=-1e9;for(let q=0;q<4;q++){if(!R.active[q])continue;let s=0;for(let j=0;j<NP;j++)s+=pos[q*NP+j];if(s>bp){bp=s;bt=teamOf(R,q)}}return bt}
-function plansPool(R,D,pos,c,units){const hm=hitMap(R,D,pos,c);let front=[{pos,units:units.slice(),subs:[],h:0}];const term=new Map();
+// ---- position evaluation: chance each side wins, from features learned by self-play ----
+// per colour: [distance still to run (centre = 84), pieces home, pieces in the centre, expected squares lost to hits,
+// turns until it moves (0 = next), the longest single run left]
+function evalFeats(R,D,pos,c){const out=[];for(let q=0;q<4;q++){if(!R.active[q]){out.push(null);continue}const H=hitMap(R,D,pos,q);let dist=0,home=0,cen=0,rk=0,maxd=0;
+  for(let j=0;j<NP;j++){const p=pos[q*NP+j];if(p===HOME){home++;continue}if(p<0){cen++;dist+=84;maxd=84;continue}const d=HOME-p;dist+=d;if(d>maxd)maxd=d;
+    if(p>=7&&p<=75)rk+=risk(H,q,p,teamAt(R,pos,q,PATH[q][p]))*(p+1)}
+  let ord=0;for(let x=c;x!==q;x=(x+1)%4)if(R.active[x])ord++;out.push([dist,home,cen,rk,ord,maxd])}return out}
+// weights per kind of game (fitted by softmax regression on self-play positions)
+const EVW={duo:[0.1086,-0.0891,0.0133,-0.0133,-0.0299,0.1169,0.1207,-0.4344],
+  ffa:[0.0401,-0.1454,0.036,0.0123,0.0176,0.2017,-0.0247,-0.5721],
+  team:[0.0707,-0.0469,0.0106,-0.0106,-0.0026,0.0484,0.0792,-0.3625]};
+function evalMode(R){const n=R.active.reduce((a,b)=>a+(b?1:0),0);return R.teams?'team':n===2?'duo':'ffa'}
+// chance that the side of colour `me` wins; teams add their colours' features (turn order: the sooner partner)
+function evalWin(R,D,pos,c,me,w){w=w||EVW[evalMode(R)]||EVW.duo;const f=evalFeats(R,D,pos,c),S=[];
+  for(let q=0;q<4;q++){const x=f[q];if(!x)continue;const t=teamOf(R,q);
+    S[t]=S[t]?[S[t][0]+x[0],S[t][1]+x[1],S[t][2]+x[2],S[t][3]+x[3],Math.min(S[t][4],x[4]),Math.max(S[t][5],x[5])]:x.slice()}
+  let T=0;for(const s of S)if(s)T+=s[0];const k=1/Math.sqrt(T+40);let z=0,mine=0;
+  S.forEach((s,t)=>{if(!s)return;const v=Math.exp(s[0]*k*w[0]+s[3]*k*w[1]+(s[4]===0?w[2]:0)+(s[4]===1?w[3]:0)+s[2]*w[4]+s[1]*w[5]+s[5]*k*w[6]+s[0]*k*k*10*w[7]);z+=v;if(t===teamOf(R,me))mine=v});
+  return mine/z}
+// play T turns of the rollout policy from st, then score the position (a finished game scores 1 or 0)
+function rolloutT(R,D,st,r,rp,T,me){const pos=st.pos,occ=new Int8Array(384),{ens,tms}=sides(R),tm=teamOf(R,me);
+  for(let k=0;k<32;k++){const p=pos[k];if(p>=0&&p<HOME)occ[(k>>3)*96+PATH[k>>3][p]]++}
+  for(let t=0;t<T;t++){const c=st.c;const caps=greedyFast(R,D,pos,occ,c,turnUnits(R,D,r),rp,W,ens[c],tms[c],st.capUsed);if(teamDone(R,pos,c))return teamOf(R,c)===tm?1:0;endTurn(R,st,caps)}
+  return evalWin(R,D,pos,st.c,me)}
+// every distinct way to play the numbers (bonus: the capture bonus is still to be won this turn).
+// Without the must-use rule, stopping early is also a plan.
+function plansPool(R,D,pos,c,units,bonus=true){const hm=hitMap(R,D,pos,c),free=R.must===0;let front=[{pos,units:units.slice(),subs:[],h:0,cp:0}];const term=new Map();
   while(front.length){const nx=new Map();
     for(const st of front){let any=false;
-      for(const u of uniq(st.units))for(const s of options(R,st.pos,c,u)){any=true;const p=st.pos.slice();const h=st.h+scoreSub(hm,c,s,st.pos);applySub(p,s);
-        const us=st.units.slice();us.splice(us.indexOf(u),1);const key=p.join()+'|'+us.join();const o=nx.get(key);if(!o||o.h<h)nx.set(key,{pos:p,units:us,subs:[...st.subs,s],h})}
-      if(!any&&st.subs.length){const key=st.pos.join();const o=term.get(key);if(!o||o.h<st.h)term.set(key,st)}}
+      for(const u of uniq(st.units))for(const s of options(R,st.pos,c,u)){any=true;const p=st.pos.slice();const h=st.h+scoreSub(R,hm,c,s,st.pos,bonus&&!st.cp);applySub(p,s);
+        const us=st.units.slice();us.splice(us.indexOf(u),1);const key=p.join()+'|'+us.join();const o=nx.get(key);if(!o||o.h<h)nx.set(key,{pos:p,units:us,subs:[...st.subs,s],h,cp:st.cp+s.caps.length})}
+      if((!any||free)&&st.subs.length){const key=st.pos.join()+'|'+st.units.join();const o=term.get(key);if(!o||o.h<st.h)term.set(key,st)}}
     front=[...nx.values()].sort((a,b)=>b.h-a.h).slice(0,250)}
-  return[...term.values()].sort((a,b)=>b.h-a.h)}
+  let out=[...term.values()];
+  // every number must be used if it can be: keep only plans that leave the fewest numbers unplayed
+  if(R.must!==0&&out.length){const m=Math.min(...out.map(t=>t.units.length));out=out.filter(t=>t.units.length===m)}
+  for(const t of out)t.caps=t.subs.reduce((a,s)=>a+s.caps.length,0);
+  return out.sort((a,b)=>b.h-a.h)}
+// state after a plan (or after just the hand moves when pl is null); S.hcaps counts captures already made by hand this turn
 function afterPlan(R,S,pl){const st={pos:Int8Array.from(pl?pl.pos:S.pos),c:S.turn,chance:S.chance|0,capUsed:!!S.capUsed};
-  const caps=pl?pl.subs.reduce((a,s)=>a+s.caps.length,0):0;const done=!!pl&&teamDone(R,st.pos,S.turn);
+  const caps=(S.hcaps|0)+(pl?(pl.caps!=null?pl.caps:pl.subs.reduce((a,s)=>a+s.caps.length,0)):0);const done=teamDone(R,st.pos,S.turn);
   endTurn(R,st,caps);return{st,done}}
-if(typeof module!=='undefined')module.exports={HOME,NP,derive,poolOf,plansPool,rollout,afterPlan,rng,teamOf};
+// Monte Carlo over candidate plans: each simulation plays a few rounds ahead with the rollout policy, then the learned
+// evaluation scores the position (whole games are too random to tell close plans apart). Every plan sees the same throws,
+// and an option whose paired gap to the best is clearly negative stops early.
+const HZ={duo:32,team:32,ffa:32};
+function simInit(R,S,plans,N){return{R,S,plans,N,D:derive(R),T:HZ[evalMode(R)]||48,i:0,res:plans.map(()=>({w:0,n:0,out:false,se:0,gap:0,v:new Float32Array(N)})),fin:!plans.length}}
+// gaps to the current best: r.se is the standard error of the paired difference (used for pruning and "about as good")
+function gaps(x){const live=x.res.filter(r=>!r.out&&r.n);if(!live.length)return null;const n=x.i;const b=live.reduce((a,r)=>r.w/r.n>a.w/a.n?r:a);b.se=0;
+  for(const r of live){if(r===b)continue;let s=0,s2=0;for(let i=0;i<n;i++){const d=r.v[i]-b.v[i];s+=d;s2+=d*d}const m=s/n;r.se=Math.sqrt(Math.max(s2/n-m*m,1e-9)/n);r.gap=m}
+  return b}
+function prune(x){if(x.i<50||x.res.filter(r=>!r.out).length<2)return;const b=gaps(x);for(const r of x.res)if(!r.out&&r!==b&&r.gap+3*r.se<0)r.out=true}
+function simRun(x,ms){const t0=Date.now();
+  while(!x.fin&&Date.now()-t0<ms){for(let j=0;j<x.plans.length;j++){const r=x.res[j];if(r.out)continue;const a=afterPlan(x.R,x.S,x.plans[j]);
+      const v=a.done?1:rolloutT(x.R,x.D,a.st,rng(x.i*7919+13),rng(x.i*104729+71),x.T,x.S.turn);r.v[x.i]=v;r.w+=v;r.n++}
+    x.i++;if(x.i%25===0)prune(x);if(x.i>=x.N){x.fin=true;gaps(x)}}
+  return x}
+if(typeof module!=='undefined')module.exports={evalFeats,evalWin,EVW,rolloutT,policyTurn,turnUnits,W,hget,HOME,YEL,LAP,NP,PATH,IDX,SAFE,YELC,single,options,applySub,teamAt,teamDone,risk,hitMap,derive,poolOf,plansPool,rollout,afterPlan,endTurn,simInit,simRun,rng,teamOf};
