@@ -18,7 +18,7 @@ pl.slice(0,5).forEach(p=>console.log(p.h.toFixed(1),p.subs.map(s=>s.u+':'+s.from
  ok(E.options(R,b,0,2).some(s=>s.to===19),'moving past the blocked square is still allowed');
  b[10]=g;ok(E.options(R,b,0,1).some(s=>s.to===18&&s.caps.length===3),'three enemies on the square: the +1 captures all three');
  b[11]=g;ok(!E.options(R,b,0,1).some(s=>s.to===18),'four enemies on the square: landing is blocked, even for the +1');
- {const b5=Int8Array.from(Array(32).fill(-1));b5[0]=15;b5[8]=g;ok(E.plansPool(R,D,b5,0,[2,1]).some(p=>p.caps===1&&p.subs[p.subs.length-1].u===1),'2 then the +1 onto a lone enemy: the +1 makes the capturing step')}
+ {const b5=Int8Array.from(Array(32).fill(-1));b5[0]=15;for(let i=1;i<8;i++)b5[i]=83;b5[8]=g;ok(E.plansPool(R,D,b5,0,[2,1]).some(p=>p.caps===1&&p.subs[p.subs.length-1].u===1),'2 then the +1 onto a lone enemy: the +1 makes the capturing step')}
  const sp=P[0].findIndex((x,i)=>i>8&&E.SAFE[x]),sg=P[1].indexOf(P[0][sp]),b2=Int8Array.from(Array(32).fill(-1));b2[0]=sp-3;b2[8]=b2[9]=sg;
  ok(!E.options(R,b2,0,3).some(s=>s.to===sp),'two enemies on a green square: landing is blocked');
  b2[10]=b2[11]=sg;ok(!E.options(R,b2,0,3).some(s=>s.to===sp),'four enemies on a green square: landing is blocked');b2[10]=b2[11]=-1;
@@ -43,17 +43,17 @@ pl.slice(0,5).forEach(p=>console.log(p.h.toFixed(1),p.subs.map(s=>s.u+':'+s.from
  ok(must.every(p=>p.caps===p.subs.reduce((a,s)=>a+s.caps.length,0)),'plans carry their capture count');
  // only a high number brings a piece out (n from the centre lands n squares along the route); the +1 of 11, 25, 30 is lost with it
  const c0=Int8Array.from(Array(32).fill(-1));
- ok(E.options(R,c0,0,25).some(s=>s.to===25&&s.lose)&&E.options(R,c0,0,11).some(s=>s.to===11&&s.lose)&&E.options(R,c0,0,30).some(s=>s.to===30&&s.lose),'11, 25 and 30 bring a piece out, each giving up its +1');
+ ok(E.options(R,c0,0,1).some(s=>s.to===0&&!s.lose),'the +1 brings a piece out onto the first square of its middle lane');
  ok(!E.options(R,c0,0,7).length&&!E.options(R,c0,0,14).length,'7 and 14 carry no +1, so they cannot bring a piece out');
- ok(!E.options(R,c0,0,1).length&&!E.options(R,c0,0,3).length&&!E.options(R,c0,0,2).length&&!E.options(R,c0,0,4).length,'2, 3, 4 and the +1 cannot bring a piece out');
- ok(!E.options(R,c0,0,25,[25,3]).length&&E.options(R,c0,0,25,[25,3,1]).length===1,'coming out with 25 needs its +1 still in hand to give up');
+ ok(![2,3,4,11,25,30].some(u=>E.options(R,c0,0,u).length),'no other number brings a piece out, not even 11, 25 or 30 themselves');
+ ok(E.plansPool(R,D,c0,0,[25,3,1]).every(p=>p.subs[0].u===1&&p.subs[0].to===0),'the +1 brings it out first; the 25 stays in hand');
  const R0=Object.assign({},R,{entry:0});ok(E.options(R0,c0,0,3).some(s=>s.to===3)&&E.options(R0,c0,0,1).some(s=>s.to===1)&&!E.options(R0,c0,0,25)[0].lose,'with the entry rule off, any number brings a piece out and nothing is lost');
- const allC=E.plansPool(R,D,c0,0,[25,3,1]);ok(allC.length>0&&allC.every(p=>p.units.length===0&&p.subs.length===2&&p.subs[0].u===25),'all in the centre with 25+1, 3: come out with 25 (the +1 is lost), then play the 3 ('+allC.length+' plans)');
+ const allC=E.plansPool(R,D,c0,0,[25,3,1]);ok(allC.length>0&&allC.every(p=>p.units.length===0&&p.subs.length===3&&p.subs[0].u===1&&p.pos.slice(0,8).includes(28)),'all in the centre with 25+1, 3: the +1 brings a piece out, then 25 and 3 move it to the green square ('+allC.length+' plans)');
  ok(!E.plansPool(R,D,c0,0,[3]).length,'all in the centre with only a 3: no move');
- ok(E.plansPool(R,D,c0,0,[25,11,1,1]).some(p=>p.subs.length===2&&p.subs.every(s=>s.from<0)&&!p.units.length),'25+1 and 11+1 can bring two pieces out, both +1s lost');
+ ok(E.plansPool(R,D,c0,0,[25,11,1,1]).every(p=>p.subs.filter(s=>s.from<0).length===2&&!p.units.length),'25+1 and 11+1: each +1 brings a piece out');
  const pc=c0.slice();E.policyTurn(R,D,pc,0,[3,2],E.rng(1),false);ok(pc.slice(0,8).every(p=>p===-1),'rollout policy cannot bring a piece out with 3 and 2');
- const pd=c0.slice();E.policyTurn(R,D,pd,0,[25,3,1],E.rng(1),false);ok(pd.slice(0,8).filter(p=>p>=0).length===1&&pd.slice(0,8).some(p=>p===28||p===25),'rollout policy comes out with 25 and the +1 is not played: '+Array.from(pd.slice(0,8)));
- ok(D.REACHC[25]>0&&D.REACHC[3]===0&&D.REACHC[26]<D.REACH[26],'hit odds from the centre need a high number');
+ const pd=c0.slice();E.policyTurn(R,D,pd,0,[25,3,1],E.rng(1),false);ok(pd.slice(0,8).filter(p=>p>=0).length===1&&pd.slice(0,8).includes(28),'rollout policy brings a piece out with the +1 and plays 25 and 3 on it: '+Array.from(pd.slice(0,8)));
+ ok(D.REACHC[25]>0&&D.REACHC[25]<D.REACH[25]&&D.REACHC[3]>0,'hit odds from the centre need a +1 to come out first');
  // past the yellow square a high number is lost, the +1 can still be played
  const y=Int8Array.from(Array(32).fill(83));y[0]=80;ok(!E.options(R,y,0,25).length&&E.options(R,y,0,1).some(s=>s.to===81),'past the yellow square: 25 cannot be played, the +1 can');
  // three 25s in a row: all cancelled with their +1s
@@ -91,13 +91,13 @@ const tq=E.PATH[0][47];c[8]=E.PATH[1].indexOf(tq);
  const cc=c.slice(),caps=E.policyTurn(R,D,cc,0,[25,11,1],E.rng(2),false);ok(caps===1&&cc[0]===47&&cc[8]===-1,'policy captures with 25 + 11 then the +1 on one piece');
  const cn=c.slice();cn[0]=11;ok(E.policyTurn(R,D,cn,0,[25,11],E.rng(2),false)===0&&cn[8]>=0,'without a +1, 25 + 11 cannot capture');
  // straight out of the centre with 25 then 3 onto a lone Green piece (the +1 is given up)
- {const cc2=Int8Array.from(Array(32).fill(-1));let qi=26;ok(E.SAFE[E.PATH[0][28]]&&E.plansPool(R,D,Int8Array.from(Array(32).fill(-1)),0,[25,3,1]).some(p=>p.pos[0]===28||p.pos.slice(0,8).includes(28)),'counting from the first square: out with 25 (its +1 lost) then 3 lands on the green square');const tq2=E.PATH[0][qi];ok(!E.SAFE[tq2],'square 26 of Red is not safe');cc2[8]=E.PATH[1].indexOf(tq2);
-  const w2=Object.assign({},E.W,{cmb:2,nz:0}),cp2=E.policyTurn(R,D,cc2,0,[25,1,1],E.rng(3),false,w2);ok(cp2===1&&cc2.slice(0,8).includes(26)&&cc2[8]===-1,'policy captures straight out of the centre: 25 (one +1 lost) then the other +1: '+Array.from(cc2.slice(0,8)))}
+ {const cc2=Int8Array.from(Array(32).fill(-1));let qi=26;ok(E.SAFE[E.PATH[0][28]]&&E.plansPool(R,D,Int8Array.from(Array(32).fill(-1)),0,[25,3,1]).some(p=>p.pos[0]===28||p.pos.slice(0,8).includes(28)),'counting from the first square: out with the +1, then 25 and 3 land on the green square');const tq2=E.PATH[0][qi];ok(!E.SAFE[tq2],'square 26 of Red is not safe');cc2[8]=E.PATH[1].indexOf(tq2);
+  const RF=Object.assign({},R,{force:0}),w2=Object.assign({},E.W,{cmb:2,nz:0}),cp2=E.policyTurn(RF,E.derive(RF),cc2,0,[25,1,1],E.rng(3),false,w2);ok(cp2===1&&cc2.slice(0,8).includes(26)&&cc2[8]===-1,'policy captures straight out of the centre: the +1 out, 25, then the other +1 (rule that every +1 must bring one out switched off): '+Array.from(cc2.slice(0,8)))}
  // a piece caught on its TIP square (end of its middle lane, going home) takes every piece of its colour on the board with it
  {const t=Int8Array.from(Array(32).fill(-1));const cell=E.PATH[1][E.TIP],ri=E.PATH[0].indexOf(cell);t[8]=E.TIP;t[9]=30;t[10]=50;t[11]=E.HOME;t[0]=ri-1;
   const sb=E.options(R,t,0,1).find(s=>s.to===ri);ok(sb&&[8,9,10].every(k=>sb.caps.includes(k))&&!sb.caps.includes(11),'caught on its TIP square: all of Green on the board go back, the one home stays');
   const t2=t.slice();t2[8]=7;const sb2=E.options(R,t2,0,1).find(s=>s.to===ri);ok(sb2&&sb2.caps.length===1,'on the same square going out: only that piece is captured');
-  const t3=t.slice(),n=E.policyTurn(R,D,t3,0,[1],E.rng(4),false);ok(n===3&&t3[8]===-1&&t3[9]===-1&&t3[10]===-1&&t3[11]===E.HOME,'rollout play sends them all back too')}
+  const t3=t.slice();for(let i=1;i<8;i++)t3[i]=E.HOME;const n=E.policyTurn(R,D,t3,0,[1],E.rng(4),false);ok(n===3&&t3[8]===-1&&t3[9]===-1&&t3[10]===-1&&t3[11]===E.HOME,'rollout play sends them all back too')}
  // plan scoring: the capture bonus counts only while it is still to be won
  const pb=E.plansPool(R,D,c,0,[25,11,1],true)[0],pn=E.plansPool(R,D,c,0,[25,11,1],false)[0];ok(pb.caps===1&&pb.h>pn.h,'capture plans score the bonus turn only when it is still available');}
 // ---- +1 must bring a piece out, the middle lane opens only after a capture, opening accounts with two throwers ----
@@ -105,16 +105,16 @@ const tq=E.PATH[0][47];c[8]=E.PATH[1].indexOf(tq);
  const base=()=>{const b=Int8Array.from(Array(32).fill(H));for(let q=0;q<4;q++)b[q*8+7]=-1;return b};// one piece of each colour still in the centre
  // +1 must bring a piece out while any are in the centre
  {const b=base();b[0]=10;const o1=E.options(R,b,0,1,[25,1]),o25=E.options(R,b,0,25,[25,1]);
-  ok(!o1.length,'with a piece in the centre and 25+1 in hand, the +1 cannot be played on the board');
-  ok(o25.length===1&&o25[0].from<0,'and the 25 must bring the piece out (it cannot move the board piece)');
+  ok(o1.length===1&&o1[0].from<0,'with a piece in the centre and 25+1 in hand, the +1 must bring it out (it cannot move a board piece)');
+  ok(o25.some(s=>s.from===10)&&!o25.some(s=>s.from<0),'and the 25 stays free for the board piece');
   ok(E.options(R,b,0,3,[25,3,1]).some(s=>s.from===10),'other numbers still move board pieces freely');
-  const pl=E.plansPool(R,D,b,0,[25,3,1]);ok(pl.length&&pl.every(p=>p.subs.some(s=>s.from<0&&s.u===25)),'every plan brings the piece out with the 25');
+  const pl=E.plansPool(R,D,b,0,[25,3,1]);ok(pl.length&&pl.every(p=>p.subs.some(s=>s.from<0&&s.u===1)),'every plan brings the piece out with the +1');
   ok(E.options(R,b,0,1,[25,25,1,1]).some(s=>s.from===10)&&E.options(R,b,0,25,[25,25,1,1]).some(s=>s.from===10),'25+1 twice with one piece in the centre: only one +1 is owed, so the other 25 and +1 may move board pieces');
   ok(E.plansPool(R,D,b,0,[25,25,1,1]).every(p=>p.ent),'but every plan still brings that piece out');
   const b2=b.slice();b2[7]=H;ok(E.options(R,b2,0,1,[25,1]).some(s=>s.from===10),'once the centre is empty the +1 is free');
   const RF=Object.assign({},R,{force:0});ok(E.options(RF,b,0,1,[25,1]).some(s=>s.from===10),'with the rule off the +1 can move a board piece');
   // the landing square is blocked: the +1 is free
-  const b3=b.slice();b3[8]=b3[9]=E.PATH[1].indexOf(E.PATH[0][25]);ok(E.PATH[1].indexOf(E.PATH[0][25])>=0&&E.options(R,b3,0,1,[25,1]).some(s=>s.from===10),'when the piece cannot come out (landing square blocked) the +1 is free');
+  ok(E.entriesLeft(R,b,0,[25,1])===1&&E.entriesLeft(R,b,0,[25])===0,'one piece is owed per +1 (its own first square can never be blocked)');
   const m=b.slice();E.policyTurn(R,D,m,0,[25,3,1],E.rng(5),false);ok(m[7]>=0,'rollout play brings the piece out too: '+Array.from(m.slice(0,8)))}
  // middle lane shut until the side captures: pieces stop at the last green square
  {const b=base();b[0]=G-3;b[7]=H;
@@ -144,7 +144,7 @@ const tq=E.PATH[0][47];c[8]=E.PATH[1].indexOf(tq);
  {const b=Int8Array.from(Array(32).fill(H));b[0]=50;b[1]=G;b[2]=-1;b[8]=30;const b3=b.slice();b3[0]=G-2;
   ok(E.doomed(R,b,0,[30],2),'no capture, a 30 with no +1 and both pieces too close to the green square: the barrier rule applies');
   ok(!E.doomed(R,b,0,[30],3),'once the side has captured it does not');
-  ok(!E.doomed(R,b,0,[30,1],2),'30 with its +1 brings the centre piece out, so it fits: no barrier');
+  ok(E.plansPool(R,D,b,0,[30,1],true,2).every(x=>!x.doom&&x.ent),'30 with its +1: the +1 brings the centre piece out and the 30 moves it, nothing left over, no barrier');
   ok(E.doomed(R,b3,0,[3],2)===true&&!E.doomed(R,b3,0,[2],2),'a 3 fits nowhere (barrier), a 2 fits on the first piece');
   const b2=b.slice();b2[0]=G-10;const bl=E.PATH[1].indexOf(E.PATH[0][G-10+7]);b2[8]=b2[9]=bl;b2[1]=H;
   ok(bl>=0&&!E.doomed(R,b2,0,[7],2),'a 7 stopped only by an opponent pair is just lost, nobody goes back');

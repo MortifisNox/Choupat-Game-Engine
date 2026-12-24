@@ -31,13 +31,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(d.getElementById('movesCard').hidden&&d.getElementById('playBtn').hidden,'no engine advice on an opponent turn');
   ok([...d.querySelectorAll('#units button')].map(x=>x.textContent).join()==='25,3,1','numbers to play listed: 25,3,1');
 
-  // piece first: tap a Green piece in the centre; only the high 25 brings it out (its +1 is lost), then the 3 can carry it on
+  // piece first: tap a Green piece in the centre; only the +1 brings it out (onto the first square), then 25 and 3 carry it on
   const rings=()=>[...d.querySelectorAll('#board [data-act=dest]')].map(g=>g.textContent).sort();
   click(piece(8));ok(!d.querySelector('#hand .mv'),'no option list to read: just tap the board');
-  ok(rings().join()==='25,25+3','only a high number brings a piece out: rings for 25 and 25+3: '+rings().join(' | '));
-  click([...d.querySelectorAll('#board [data-act=dest]')].find(g=>g.textContent==='25'));await wait(30);
-  s=st();ok(s.S.pos[8]===25&&s.S.used.join()==='25,1','Green piece brought out with the 25, its +1 lost');
-  ok(/\+1 is lost/.test(toast()),'toast says the +1 is lost: '+toast());
+  ok(rings().join()==='1,1+25,1+25+3,1+3','only the +1 brings a piece out: rings for 1, 1+25, 1+3 and 1+25+3: '+rings().join(' | '));
+  click([...d.querySelectorAll('#board [data-act=dest]')].find(g=>g.textContent==='1+25'));await wait(30);
+  s=st();ok(s.S.pos[8]===25&&s.S.used.slice().sort((x,y)=>x-y).join()==='1,25','Green piece brought out with the +1 and moved on 25');
   ok(rings().join()==='3','piece stays picked: ring for the 3 next');
 
   // End turn early needs a second tap because the 3 can still be played
@@ -45,7 +44,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   click(end);await wait(30);s=st();ok(s.S.turn===2&&s.S.seq.length===0&&s.S.used.length===0,'turn passes to Yellow with a clean slate');
 
   // Undo brings back the half-played turn; number first then piece finishes it and the turn ends by itself
-  click(d.getElementById('undo'));await wait(30);s=st();ok(s.S.turn===1&&s.S.pos[8]===25&&s.S.used.join()==='25,1','undo restores the half-played turn');
+  click(d.getElementById('undo'));await wait(30);s=st();ok(s.S.turn===1&&s.S.pos[8]===25&&s.S.used.slice().sort((x,y)=>x-y).join()==='1,25','undo restores the half-played turn');
   click(unit(3));ok(unit(3).getAttribute('aria-pressed')==='true','tapping a number arms it');
   ok(d.querySelectorAll('#board [data-act=dest]').length>=1,'armed number shows landing rings for every piece that can use it');
   click(piece(8));await wait(30);s=st();
@@ -125,11 +124,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const au=d.getElementById('auto');au.checked=false;au.dispatchEvent(new w.Event('change',{bubbles:true}));
   click(d.querySelector('#who2 button[data-c="2"]'));throwK(3);await wait(30);ok(st().S.turn===2&&/None of these numbers/.test(d.getElementById('hand').textContent),'with auto end off, a no-move turn waits for End turn');
 
-  // compulsory +1, automatic: Black throws 25+1 then 3 with pieces in the centre; a piece comes out with the 25 by itself
+  // compulsory +1, automatic: Black throws 25+1 then 3 with pieces in the centre; the +1 brings a piece out by itself
   setAO(true);const sb=st().S;click(d.querySelector('#who2 button[data-c="3"]'));await wait(30);
   const blackCen=st().S.pos.slice(24,28).filter(p=>p<0).length;throwK(5);throwK(3);await wait(50);s=st().S;
-  const out=s.pos.slice(24,28).filter(p=>p===25);
-  ok(blackCen>0&&out.length===1&&s.used.slice().sort((x,y)=>x-y).join()==='1,25','the piece comes out with the 25 by itself, and the 25 and its +1 are used: '+s.used.join());
+  const out=s.pos.slice(24,28).filter(p=>p===0);
+  ok(blackCen>0&&out.length===1&&s.used.join()==='1','the +1 alone brings the piece out onto the first square; the 25 stays in hand: '+s.used.join());
   ok(/Compulsory \+1/.test(toast()),'toast says why: '+toast());
   click(d.getElementById('undo'));await wait(30);s=st().S;ok(s.pos.slice(24,28).filter(p=>p<0).length===blackCen&&s.seq.length===2&&!s.used.length,'one Undo takes the automatic move back, keeping the throws');
   ok(!errs,'no script errors');process.exit()
