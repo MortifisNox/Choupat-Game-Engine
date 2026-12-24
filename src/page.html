@@ -250,7 +250,7 @@ th{color:var(--mute);font-weight:400}
         <label><input type="checkbox" id="must"> Every number must be used if it can be</label>
         <label><input type="checkbox" id="cap1"> Only the +1 captures (as the last step onto the opponent)</label>
         <label><input type="checkbox" id="crazy1"> A piece sent crazy by 11, 25 or 30 loses that +1</label>
-        <label><input type="checkbox" id="entry"> Only 11, 25 or 30 bring a piece out, and their +1 is lost</label>
+        <label><input type="checkbox" id="entry"> Only the +1 (from 11, 25 or 30) brings a piece out, onto the first square</label>
         <label><input type="checkbox" id="force"> While pieces are in the centre, every +1 must bring one out</label>
         <label><input type="checkbox" id="autoOut"> Bring that piece out automatically</label>
         <label><input type="checkbox" id="gate"> No middle lane until your side has captured (pieces wait on the last green square)</label>
@@ -262,7 +262,7 @@ th{color:var(--mute);font-weight:400}
         <label>Engine strength <select id="strength"><option value="600">Quick</option><option value="2000">Strong</option><option value="6000">Deep (slower)</option></select></label>
       </div>
     </details>
-    <p class="rules card"><b>How to play a turn.</b> Tap the throws in order. Then tap <b>We played this</b> for the plan shown, or move pieces yourself: tap a number then a piece (or a piece then a number, or its glowing ring on the board). The turn ends by itself once nothing is left to play; Undo steps back.<br><br><b>Rules used.</b> 7 cowries; 8 pieces each with 2 players, 4 each with 3 or 4 players. 0 mouths up moves 7 and 7 mouths up moves 14. Pieces come out of the centre down their own middle lane, go anticlockwise round the outside, then back up the middle lane home. High throws (0, 1, 5, 6 and 7 mouths up: 7, 11, 25, 30, 14) let you throw again; keep throwing until a 2, 3 or 4, then play all the numbers in any order on any pieces. Every number must be used if it can be. 11, 25 and 30 each come with an extra 1, played like any other number. Only 11, 25 or 30 (the throws that come with an extra 1) bring a piece out of the centre. The extra 1 is the pass: it is used up to bring the piece out, so once it has been played on anything else that throw can't bring a piece out; 7 and 14 cannot bring a piece out. A piece coming out is placed on the first square of its middle lane and counts on from there (25 then 3 reaches the green square on the next arm). Three of the same high number in a row are cancelled, their 1s too, but you still throw again. A piece at or before the yellow square that overshoots home goes crazy and runs another lap; if 11, 25 or 30 sent it, that throw's extra 1 is lost. Past the yellow square, any number that does not overshoot home can be played; a number that would overshoot cannot be played on that piece. A piece caught on the outermost square of its own middle lane on its way home sends every piece of its colour on the board back to the centre (pieces already home stay). Green squares are safe: nobody is captured there, and pieces of opposing sides never share one (any opponent piece on it blocks it). While a side has pieces in the centre, every +1 must bring one out (with its 11, 25 or 30) whenever it can; the app does this by itself as soon as the throw is entered, for every side, and the +1 is used up. A side that has not captured yet cannot enter its middle lane to go home: its pieces stop on the last green square before it and wait there. A side left with no pieces on the board (all back in the centre; pieces home don't count) loses its capture and its accounts and must win them again. If such a side is left with a number that fits nowhere only because of that barrier, every one of its pieces on the board goes back to the centre (a number stopped by anything else is just lost). With two throwers per side, each thrower must bring a piece out before they can move pieces on the board. Only the +1 captures: landing with the +1 (as the last step) on an odd number of opponent pieces (1, 3, …) off the green squares sends them all back to the centre; no other number can land there. An even number of opponent pieces (2, 4, …) blocks any square, so an even stack of your own pieces cannot be hit. A capture gives you one bonus throw, at most once per turn. The opening position is a sample. Use New game to set up your own game.</p>
+    <p class="rules card"><b>How to play a turn.</b> Tap the throws in order. Then tap <b>We played this</b> for the plan shown, or move pieces yourself: tap a number then a piece (or a piece then a number, or its glowing ring on the board). The turn ends by itself once nothing is left to play; Undo steps back.<br><br><b>Rules used.</b> 7 cowries; 8 pieces each with 2 players, 4 each with 3 or 4 players. 0 mouths up moves 7 and 7 mouths up moves 14. Pieces come out of the centre down their own middle lane, go anticlockwise round the outside, then back up the middle lane home. High throws (0, 1, 5, 6 and 7 mouths up: 7, 11, 25, 30, 14) let you throw again; keep throwing until a 2, 3 or 4, then play all the numbers in any order on any pieces. Every number must be used if it can be. 11, 25 and 30 each come with an extra 1, played like any other number. The extra 1 is the pass that brings a piece out of the centre: it puts the piece on the first square of its middle lane and is used up; the 11, 25 or 30 it came with stays to be played on any piece (so +1, 25 and 3 on one piece reach the green square on the next arm). 7 and 14 bring no extra 1, so they cannot bring a piece out. Three of the same high number in a row are cancelled, their 1s too, but you still throw again. A piece at or before the yellow square that overshoots home goes crazy and runs another lap; if 11, 25 or 30 sent it, that throw's extra 1 is lost. Past the yellow square, any number that does not overshoot home can be played; a number that would overshoot cannot be played on that piece. A piece caught on the outermost square of its own middle lane on its way home sends every piece of its colour on the board back to the centre (pieces already home stay). Green squares are safe: nobody is captured there, and pieces of opposing sides never share one (any opponent piece on it blocks it). While a side has pieces in the centre, every +1 must bring one out; the app does this by itself as soon as the throw is entered, for every side. A side that has not captured yet cannot enter its middle lane to go home: its pieces stop on the last green square before it and wait there. A side left with no pieces on the board (all back in the centre; pieces home don't count) loses its capture and its accounts and must win them again. If such a side is left with a number that fits nowhere only because of that barrier, every one of its pieces on the board goes back to the centre (a number stopped by anything else is just lost). With two throwers per side, each thrower must bring a piece out before they can move pieces on the board. Only the +1 captures: landing with the +1 (as the last step) on an odd number of opponent pieces (1, 3, …) off the green squares sends them all back to the centre; no other number can land there. An even number of opponent pieces (2, 4, …) blocks any square, so an even stack of your own pieces cannot be hit. A capture gives you one bonus throw, at most once per turn. The opening position is a sample. Use New game to set up your own game.</p>
   </div>
 </div>
 </div>
@@ -545,17 +545,13 @@ function handMove(k,u){if(k<0||u==null)return;const c=S.turn;if(colorOf(k)!==c||
 function applySubs(subs,auto){const c=S.turn,k=subs[0].k,capN=[0,0,0,0],f0=F();remember();
   let lost=0;for(const s of subs){S.pos[s.k]=s.to;for(const q of s.caps){S.pos[q]=-1;capN[colorOf(q)]++}S.used.push(s.u);if(s.lose){S.used.push(1);lost++}S.hcaps+=s.caps.length}
   markHand(subs.some(s=>s.caps.length),subs.some(s=>s.from<0));
-  const ls=subs.find(s=>s.lose);afterMove(k,capN,(auto?`Compulsory +1: brought ${subs.length>1?subs.length+' pieces':'a piece'} out with ${subs.map(s=>s.u).join(' and ')}, ${subs.length>1?'their +1s':'its +1'} used up. `:ls?`${ls.from<0?'Came out':'Went crazy'} with ${ls.u}: its +1 is lost. `:'')+unlockNote(f0))}
-// compulsory +1: as soon as the throw is complete, bring out every piece the +1s owe (any side, yours or an opponent's).
-// When it matters which number brings it out (say 25+1 and 11+1 with one piece in the centre), the choice is left to the
-// player (the engine's plans pick for you). Returns true if it moved anything.
-function autoOut(){if(R.autoOut===0||!moveMode())return false;const c=S.turn,subs=[];let pos=S.pos.slice(),us=rem.slice(),f=F(),mixed=null;
-  for(let g=0;g<8;g++){const m=entriesLeft(R,pos,c,us);if(!m)break;const ci=pos.findIndex((p,k)=>colorOf(k)===c&&p<0);if(ci<0)break;
-    const V=us.filter(u=>u!==1&&hasPlus(R,u)&&single(R,pos,c,ci-c*NP,u,f));if(!V.length)break;
-    if(m<V.length&&V.some(u=>u!==V[0])){mixed=uniq(V);break}
-    const s=legal1(pos,ci,V[0],us,f);if(!s)break;subs.push(s);applySub(pos,s);us=spend(us,s);f=flagsAfter(f,s)}
-  if(subs.length){applySubs(subs,true);if(mixed)flash(`Another piece must come out: with ${mixed.join(' or ')}?`);return true}
-  if(mixed){flash(`A piece must come out with the +1: ${R.me[c]?'the engine\'s plan shows whether to use':'tap the piece and'} ${mixed.join(' or ')}.`,4000)}
+  const ls=subs.find(s=>s.lose);afterMove(k,capN,(auto?`Compulsory +1: ${subs.length>1?`each +1 brought a piece out (${subs.length})`:'the +1 brought a piece out'} onto the first square. `:ls?`${ls.from<0?'Came out':'Went crazy'} with ${ls.u}: its +1 is lost. `:'')+unlockNote(f0))}
+// compulsory +1: as soon as the throw is complete, every +1 brings out a piece still in the centre (any side, yours or an
+// opponent's), onto the first square; the 11, 25 or 30 stays in hand. Returns true if it moved anything.
+function autoOut(){if(R.autoOut===0||!moveMode())return false;const c=S.turn,subs=[];let pos=S.pos.slice(),us=rem.slice(),f=F();
+  for(let g=0;g<8;g++){if(!entriesLeft(R,pos,c,us))break;const ci=pos.findIndex((p,k)=>colorOf(k)===c&&p<0);if(ci<0)break;
+    const s=legal1(pos,ci,1,us,f);if(!s)break;subs.push(s);applySub(pos,s);us=spend(us,s);f=flagsAfter(f,s)}
+  if(subs.length){applySubs(subs,true);return true}
   return false}
 // a capture opens the middle lane for the side; bringing a piece out opens the thrower's account
 function markHand(caps,ent){const st={c:S.turn,chance:S.chance,cap:S.cap,acc:S.acc,pos:S.pos},c0=S.cap,a0=S.acc;markTurn(R,st,caps,ent);resetEmpty(R,st);S.cap=st.cap;S.acc=st.acc;
@@ -569,12 +565,11 @@ function afterMove(k,capN,note=''){note+=resetMsg;resetMsg='';const keep=sel>=0&
 // free will: put the picked piece on any square of its route; numbers that add up to the distance are used up
 function freeMove(k,np){const c=S.turn,p=S.pos[k];if(np===p)return;
   const d=p<0?np:np===HOME?HOME-p:np>p?np-p:np+LAP-p;let best=null;
-  // from the centre (entry rule) the numbers must include a high one, and the +1 that comes with it is given up as well
-  const fits=used=>{if(p>=0)return used;const hs=used.filter(u=>isHigh(R,u));if(!hs.length)return null;const h=hs.find(u=>!hasPlus(R,u));if(h!=null)return used;
-    const left=rem.slice();for(const u of used)left.splice(left.indexOf(u),1);return left.includes(1)?[...used,1]:null};
-  const pick=(i,sum,used)=>{if(sum===d){const f=fits(used);if(f&&(!best||f.length<best.length))best=f;return}if(i>=rem.length||sum>d)return;
-    pick(i+1,sum+rem[i],[...used,rem[i]]);pick(i+1,sum,used)};
-  if(d>0)pick(0,0,[]);
+  // from the centre (entry rule) the +1 brings the piece out onto the first square and the other numbers count on from there
+  const out=p<0&&R.entry!==0,pool=out?rem.slice():rem;if(out){const j=pool.indexOf(1);if(j<0)pool.length=0;else pool.splice(j,1)}
+  const pick=(i,sum,used)=>{if(sum===d){const f=out?[1,...used]:used;if(!best||f.length<best.length)best=f;return}if(i>=pool.length||sum>d)return;
+    pick(i+1,sum+pool[i],[...used,pool[i]]);pick(i+1,sum,used)};
+  if(out?rem.includes(1)&&d>=0:d>0)pick(0,0,[]);
   remember();const capN=[0,0,0,0];S.pos[k]=np;
   if(np<HOME){const cell=PATH[c][np],hit=[];for(let q=0;q<32;q++){const qc=colorOf(q),qp=S.pos[q];if(!R.active[qc]||teamOf(R,qc)===teamOf(R,c)||qp<0||qp>=HOME)continue;if(PATH[qc][qp]===cell)hit.push(q)}
     if(hit.length%2===1&&!SAFE[cell])for(const q of wipe(S.pos,hit)){S.pos[q]=-1;capN[colorOf(q)]++}S.hcaps+=capN.reduce((a,b)=>a+b,0)}
@@ -588,11 +583,11 @@ function pickPiece(k){const c=S.turn;
   render()}
 // why number u cannot move piece k (the first rule that stops it)
 function whyNot(k,u){const c=S.turn,i=k-c*NP,p=S.pos[k],f=F(),s=single(R,S.pos,c,i,u,3);
-  if(p<0&&!isHigh(R,u))return`Only 11, 25 or 30 bring a piece out of the centre.`;
+  if(p<0&&!isHigh(R,u))return`Only the +1 (from 11, 25 or 30) brings a piece out of the centre.`;
   if(p>=0&&!(f&2))return`This thrower's account is not open yet: bring a piece out with 11, 25 or 30 first.`;
   if(s&&!single(R,S.pos,c,i,u,f))return`No capture yet: pieces wait on the last green square until ${R.teams?'your side':C(c).n} captures.`;
   if(s&&!canSpend(rem,s))return`The +1 is already used, so ${u} can't ${p<0?'bring a piece out':'send it round another lap'}.`;
-  if(s&&!allowed(R,S.pos,c,rem,s))return`A piece is still in the centre: the +1 must bring it out, with an 11, 25 or 30.`;
+  if(s&&!allowed(R,S.pos,c,rem,s))return`A piece is still in the centre: the +1 must bring it out.`;
   return`That piece can't move ${u}.`}
 function armNumber(u){if(sel>=0){if(legal1(S.pos,sel,u,rem,F()))return handMove(sel,u);sel=-1}
   armU=armU===u?null:u;render()}

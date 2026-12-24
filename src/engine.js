@@ -25,11 +25,13 @@ function turnUnits(R,D,r){const seq=[];for(let g=0;g<60;g++){const k=drawThrow(D
 function sums(units,out){out.fill(0);out[0]=1;for(const u of units)for(let d=out.length-1-u;d>=0;d--)if(out[d])out[d+u]=1}
 const DCACHE=new Map();
 // throw odds and reach tables depend only on the cowrie rules, so cache them
-// entry rule (R.entry, on unless 0): only a number that comes with a +1 (11, 25, 30) brings a piece out of the centre,
-// and its +1 is lost with it (so a +1 must still be there to give up). 7 and 14 carry no +1, so they cannot.
-function isHigh(R,u){if(R.entry===0)return true;for(let k=0;k<R.vals.length;k++)if(R.plus[k]&&R.vals[k]===u&&u>1)return true;return false}
+// entry rule (R.entry, on unless 0): the +1 (which only 11, 25 and 30 bring) is the pass that brings a piece out of the
+// centre: it puts the piece on the first square of its middle lane (index 0) and is used up doing so; the 11, 25 or 30
+// stays in hand for any piece. 7 and 14 carry no +1, so they cannot bring a piece out. (Rule off: any number brings a
+// piece out, counting on from the first square.)
+function isHigh(R,u){return R.entry===0||u===1}
 function plusOf(R,u){if(u<=1)return false;for(let k=0;k<R.vals.length;k++)if(R.plus[k]&&R.vals[k]===u)return true;return false}
-function hasPlus(R,u){return R.entry!==0&&plusOf(R,u)}
+function hasPlus(R,u){return false}// coming out no longer gives up a +1 (the +1 itself brings the piece out)
 // crazy rule (R.crazy1, on unless 0): a piece sent round another lap by 11, 25 or 30 loses that throw's +1 as well
 const crazyPlus=(R,u)=>R.crazy1!==0&&plusOf(R,u);
 // the numbers left after playing sub s (its number, and the +1 it gives up when it brings a piece out)
@@ -41,12 +43,15 @@ function derive(R){const key=JSON.stringify([R.vals,R.plus,R.again,R.pUp,R.entry
   // HI[u]: u can bring a piece out of the centre; PL[u]: doing so gives up a +1
   const HI=new Uint8Array(128),PL=new Uint8Array(128),PLC=new Uint8Array(128);for(let u=1;u<128;u++){HI[u]=isHigh(R,u)?1:0;PL[u]=hasPlus(R,u)?1:0;PLC[u]=crazyPlus(R,u)?1:0}D.HI=HI;D.PL=PL;D.PLC=PLC;D.entry=R.entry!==0;D.cap1=R.cap1!==0;D.green1=R.green1!==0;D.force=D.entry&&R.force!==0;
   // REACH[d]: chance one turn's numbers can carry a piece on the board exactly d squares;
-  // REACHC[d]: the same for a piece in the centre (it is placed on the first square, index 0, and counts on d), which must come out with 11, 25 or 30
+  // REACHC[d]: the same for a piece in the centre (its +1 puts it on the first square, index 0, and the other numbers count on d)
   // REACH1 / REACHC1: the same when the last step must be the +1 (only the +1 captures)
   const REACH=new Float32Array(128),REACHC=new Float32Array(128),REACH1=new Float32Array(128),REACHC1=new Float32Array(128),t=new Uint8Array(128),tc=new Uint8Array(128),tc1=new Uint8Array(128),r=rng(12345),NS=8000;
   for(let i=0;i<NS;i++){const u=turnUnits(R,D,r);sums(u,t);for(let d=1;d<128;d++)if(t[d])REACH[d]+=1/NS;
     const k1=u.lastIndexOf(1);if(k1>=0){const r1=u.slice();r1.splice(k1,1);sums(r1,t);for(let d=0;d+1<128;d++)if(t[d])REACH1[d+1]+=1/NS}
-    tc.fill(0);tc1.fill(0);for(let j=0;j<u.length;j++){const h=u[j];if(!HI[h]||(j&&u[j-1]===h))continue;const s={u:h,lose:PL[h]};if(!canSpend(u,s))continue;
+    tc.fill(0);tc1.fill(0);
+    if(D.entry){const j1=u.lastIndexOf(1);if(j1>=0){const rest=u.slice();rest.splice(j1,1);sums(rest,t);for(let d=1;d<128;d++)if(t[d])tc[d]=1;
+      const j2=rest.lastIndexOf(1);if(j2>=0){rest.splice(j2,1);sums(rest,t);for(let d=0;d+1<128;d++)if(t[d])tc1[d+1]=1}}}
+    else for(let j=0;j<u.length;j++){const h=u[j];if(!HI[h]||(j&&u[j-1]===h))continue;const s={u:h,lose:PL[h]};if(!canSpend(u,s))continue;
       const rest=spend(u,s);sums(rest,t);for(let d=0;d+h<128;d++)if(t[d])tc[d+h]=1;
       const j1=rest.lastIndexOf(1);if(j1>=0){rest.splice(j1,1);sums(rest,t);for(let d=0;d+h+1<128;d++)if(t[d])tc1[d+h+1]=1}}
     for(let d=1;d<128;d++){if(tc[d])REACHC[d]+=1/NS;if(tc1[d])REACHC1[d]+=1/NS}}
@@ -57,7 +62,7 @@ const enemy=(R,a,b)=>teamOf(R,a)!==teamOf(R,b);
 // f (optional, default 3): bit 1 the side has captured, so the middle lane is open; bit 2 the thrower's account is open
 // (two throwers per side: a thrower cannot move pieces on the board until they have brought one out themselves)
 function single(R,pos,c,i,u,f){const p=pos[c*NP+i];if(p===HOME)return null;let np,lose=0;if(f===undefined)f=3;
-  if(p<0){if(!isHigh(R,u))return null;np=Math.min(u,HOME-1);if(hasPlus(R,u))lose=1;if(!(f&1)&&np>GATE)return null}
+  if(p<0){if(!isHigh(R,u))return null;np=R.entry===0?Math.min(u,HOME-1):0;if(!(f&1)&&np>GATE)return null}
   else{if(!(f&2))return null;np=p+u;if(!(f&1)&&p<=GATE&&np>GATE)return null;if(np>HOME){if(p>YEL)return null;while(np>HOME)np-=LAP;if(crazyPlus(R,u))lose=1}}
   let caps=[];
   if(np<HOME){const cell=PATH[c][np];for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;
@@ -68,9 +73,9 @@ function single(R,pos,c,i,u,f){const p=pos[c*NP+i];if(p===HOME)return null;let n
 function options(R,pos,c,u,units,f){const out=[],seen=[],m=units?entriesLeft(R,pos,c,units):0;
   for(let i=0;i<NP;i++){const p=pos[c*NP+i];if(seen.includes(p))continue;seen.push(p);const s=single(R,pos,c,i,u,f);if(s&&(!units||allowed(R,pos,c,units,s,m)))out.push(s)}return out}
 // +1 must bring a piece out (R.force): while colour c has pieces in the centre, every +1 has to pay for bringing one out
-// whenever it can. entriesLeft: how many can still come out with the numbers in hand (each needs a +1 and an 11, 25 or 30 that can land)
+// whenever it can. entriesLeft: how many can still come out with the numbers in hand (one per +1)
 function entriesLeft(R,pos,c,units){if(R.entry===0||R.force===0)return 0;let cen=0,ci=-1;for(let i=0;i<NP;i++)if(pos[c*NP+i]<0){cen++;ci=i}if(!cen)return 0;
-  let ones=0,hs=0;for(const u of units){if(u===1)ones++;else if(hasPlus(R,u)&&single(R,pos,c,ci,u))hs++}return Math.min(cen,ones,hs)}
+  let ones=0;for(const u of units)if(u===1)ones++;return ones&&single(R,pos,c,ci,1)?Math.min(cen,ones):0}
 // may sub s be played with these numbers? (a +1 to give up is there, and it does not spend a +1 or high number a piece must come out with)
 function allowed(R,pos,c,units,s,m){if(!canSpend(units,s))return false;if(s.from<0)return true;if(m===undefined)m=entriesLeft(R,pos,c,units);if(!m)return true;
   const p=Array.from(pos);applySub(p,s);return entriesLeft(R,p,c,spend(units,s))>=m}
@@ -103,7 +108,7 @@ function hget(H,cell){let x=H.v[cell];if(x>=0)return x;x=0;
     for(let q=0;q<4;q++){if(!R.active[q]||!enemy(R,c,q))continue;const a=IDX[q][cell*2],b=IDX[q][cell*2+1];if(a<0)continue;let centre=false;
       for(let j=0;j<NP;j++){const qp=pos[q*NP+j];if(qp===HOME)continue;if(qp<0){centre=true;continue}
         if(a>qp){const pr=D.RH[a-qp];if(pr>.002)x+=pr-x*pr}if(b>qp){const pr=D.RH[b-qp];if(pr>.002)x+=pr-x*pr}}
-      if(centre){if(a>=7){const pr=D.RHC[a];if(pr>.002)x+=pr-x*pr}if(b>=7){const pr=D.RHC[b];if(pr>.002)x+=pr-x*pr}}}}
+      if(centre){if(a>=1){const pr=D.RHC[a];if(pr>.002)x+=pr-x*pr}if(b>=1){const pr=D.RHC[b];if(pr>.002)x+=pr-x*pr}}}}
   return H.v[cell]=x}
 // pieces of c's side on a cell; an even stack (2, 4, ...) cannot be landed on, so it cannot be hit
 function teamAt(R,pos,c,cell){let n=0;for(let q=0;q<4;q++){if(!R.active[q]||enemy(R,c,q))continue;
@@ -135,7 +140,7 @@ let gD,gPos,gOcc,gC,gW,gEns,gTms,gP,gCU,gHI,gPL,gPLC,gC1,gG1,gF;// the turn bein
 let gGate=true,gL0=false,gEnt=false,LEFTUS=null;// LEFTUS: numbers left unplayed by the turn just played
 // a centre piece coming out with u must give up a +1: is one left? (us is sorted high to low)
 // does moving p by u give up a +1? (coming out of the centre, or going crazy, with 11, 25 or 30)
-const loses=(p,u)=>p<0?gPL[u]:p+u>HOME&&gPLC[u];
+const loses=(p,u)=>p>=0&&p+u>HOME&&gPLC[u];
 const noOne=(p,u,us,n)=>loses(p,u)&&(n<2||us[n-1]!==1);
 let CZ=0;// weight on hits from an enemy piece running a crazy lap (it gives up a lap to do it)
 function hitF(cell){if(HS[cell]===HST)return HV[cell];let x=0;
@@ -144,7 +149,7 @@ function hitF(cell){if(HS[cell]===HST)return HV[cell];let x=0;
       for(let j=q*NP,J=j+NP;j<J;j++){const qp=pos[j];if(qp===HOME)continue;if(qp<0){centre=true;continue}
         if(a>qp){const pr=RE[a-qp];if(pr>.002)x+=pr-x*pr}if(b>qp){const pr=RE[b-qp];if(pr>.002)x+=pr-x*pr}
         if(CZ&&qp<=YEL&&a>15){const dd=a+LAP-qp;if(dd<128&&qp+dd>HOME){const pr=RE[dd]*CZ;if(pr>.002)x+=pr-x*pr}}}
-      if(centre){if(a>=7){const pr=RC[a];if(pr>.002)x+=pr-x*pr}if(b>=7){const pr=RC[b];if(pr>.002)x+=pr-x*pr}}}}
+      if(centre){if(a>=1){const pr=RC[a];if(pr>.002)x+=pr-x*pr}if(b>=1){const pr=RC[b];if(pr>.002)x+=pr-x*pr}}}}
   HS[cell]=HST;HV[cell]=x;return x}
 function sides(R){const ens=[],tms=[];for(let c=0;c<4;c++){ens.push([]);tms.push([]);for(let q=0;q<4;q++)if(R.active[q])(enemy(R,c,q)?ens:tms)[c].push(q)}return{ens,tms}}
 function ownAt(cell){let m=0;for(let e=0;e<gTms.length;e++)m+=gOcc[gTms[e]*96+cell];return m}
@@ -155,7 +160,7 @@ function worTip(){let v=0;for(let j=gC*NP,J=j+NP;j<J;j++){const x=gPos[j];if(x>=
 function pvF(p,m){return p<0?gW.vc:p===HOME?gW.vh:p*gW.a-rskF(p,m)*(p===TIP?worTip():worF(p))}
 function capVal(cell){let v=0;for(let e=0;e<gEns.length;e++){const q=gEns[e];let vq=0,tip=false;for(let j=q*NP,J=j+NP;j<J;j++){const qp=gPos[j];if(qp>=0&&qp<HOME&&PATH[q][qp]===cell){vq+=worF(qp);if(qp===TIP)tip=true}}
     if(tip){vq=0;for(let j=q*NP,J=j+NP;j<J;j++){const qp=gPos[j];if(qp>=0&&qp<HOME)vq+=worF(qp)}}v+=vq}return v}
-function stepTo(p,u){if(p===HOME)return-9;if(p<0){if(!gHI[u])return-9;const q=Math.min(u,HOME-1);return!gGate&&q>GATE?-9:q}if(gL0&&!gEnt)return-9;let np=p+u;if(!gGate&&p<=GATE&&np>GATE)return-9;if(np>HOME){if(p>YEL)return-9;while(np>HOME)np-=LAP}return np}
+function stepTo(p,u){if(p===HOME)return-9;if(p<0){if(!gHI[u])return-9;const q=gD.entry?0:Math.min(u,HOME-1);return!gGate&&q>GATE?-9:q}if(gL0&&!gEnt)return-9;let np=p+u;if(!gGate&&p<=GATE&&np>GATE)return-9;if(np>HOME){if(p>YEL)return-9;while(np>HOME)np-=LAP}return np}
 // heuristic gain of moving a piece p -> np (ec: enemies captured there, bonus: the capture bonus is still to come)
 function moveVal(p,np,ec,bonus){return fromVal(p)+toVal(np,ec,bonus)}
 // the part of a move's value that depends only on the square it leaves / only on the square it reaches
@@ -173,12 +178,11 @@ function doMove(k,np){const p=gPos[k],c=gC;let caps=0;if(p>=0&&p<HOME)gOcc[c*96+
       if(tip)for(let j=q*NP,J=j+NP;j<J;j++){const qp=gPos[j];if(qp>=0&&qp<HOME){gOcc[q*96+PATH[q][qp]]--;gPos[j]=-1;caps++}}}}
   if(caps)gGate=true;return caps}
 // +1 must bring a piece out, in rollouts: packed counts for the numbers us (bits 0-7 pieces that must still come out,
-// 8-15 +1s, 16-23 high numbers that can bring one out, 24-31 pieces in the centre); 0 when nothing is owed
-const hiOut=u=>u!==1&&gPL[u]&&landing(stepTo(-1,u),u)>=0;
-function fState(us){if(!gF)return 0;let cen=0;for(let j=gC*NP,J=j+NP;j<J;j++)if(gPos[j]<0)cen++;if(!cen)return 0;let o=0,h=0;
-  for(let i=0;i<us.length;i++){const u=us[i];if(u===1)o++;else if(hiOut(u))h++}const m=Math.min(cen,o,h);return m?m|o<<8|h<<16|cen<<24:0}
+// 8-15 +1s, 24-31 pieces in the centre); 0 when nothing is owed
+function fState(us){if(!gF)return 0;let cen=0;for(let j=gC*NP,J=j+NP;j<J;j++)if(gPos[j]<0)cen++;if(!cen)return 0;let o=0;
+  for(let i=0;i<us.length;i++)if(us[i]===1)o++;const m=Math.min(cen,o);return m?m|o<<8|cen<<24:0}
 // would moving a board piece p by u leave fewer pieces able to come out than are owed?
-function forbid(F,p,u){if(!F||p<0)return false;const o=(F>>8&255)-(u===1?1:0)-(loses(p,u)?1:0),h=(F>>16&255)-(hiOut(u)?1:0);return Math.min(F>>>24,o,h)<(F&255)}
+function forbid(F,p,u){if(!F||p<0)return false;const o=(F>>8&255)-(u===1?1:0)-(loses(p,u)?1:0);return Math.min(F>>>24,o)<(F&255)}
 function greedyCore(us,r,caps){let n=us.length,tot=0;const base=gC*NP,pos=gPos,nz=gW.nz;
   for(;;){let bs=-1e9,bv=0,bk=-1,bnp=0,bui=0;const bonus=!caps&&!gCU,F=fState(us);
     for(let k=base;k<base+NP;k++){const p=pos[k];if(p===HOME)continue;let dup=false;for(let j=base;j<k;j++)if(pos[j]===p){dup=true;break}if(dup)continue;
@@ -203,12 +207,11 @@ function findCombo(us){const n=Math.min(us.length,7),base=gC*NP;let tot=0;for(le
     for(let q=lo;q<=hi;q++){const cell=gP[q];if(SAFE[cell])continue;const e=enAt(cell);if(!(e&1))continue;const m=MS[q-p0];if(!m)continue;
       const v=capVal(cell);if(v>best&&pathOk(p,m,us)){best=v;bk=k;bm=m;bl=null}}}
   return bk<0?null:bl?{k:bk,order:bl.order,lose:bl.lose}:{k:bk,order:comboOrder(bm,us)}}
-// a capture right out of the centre with 2+ numbers: a high number first (giving up a +1 from outside the set if it carries one)
-function comboOut(us,n){let ones=0;for(let b=0;b<us.length;b++)if(us[b]===1)ones++;let best=null;
-  for(let m=1;m<(1<<n);m++){if(MBITS[m]<2)continue;const q=MSUM[m];if(q<7||q>82)continue;const cell=gP[q];if(SAFE[cell]||(!gGate&&q>GATE))continue;const e=enAt(cell);if(!(e&1))continue;
-    let h=-1,hp=-1,in1=0;for(let b=0;b<n;b++)if(m>>b&1){const u=us[b];if(u===1)in1++;if(gHI[u]){if(!gPL[u]){if(h<0)h=b}else if(hp<0)hp=b}}
-    const f=h>=0?h:hp;if(f<0)continue;const lose=h<0;if(lose&&ones-in1<1)continue;
-    const order=[us[f]];for(let b=0;b<n;b++)if(b!==f&&m>>b&1)order.push(us[b]);
+// a capture right out of the centre with 2+ numbers: the +1 brings the piece out onto the first square, the rest count on
+function comboOut(us,n){let best=null;const lose=false;
+  for(let m=1;m<(1<<n);m++){if(MBITS[m]<2)continue;let f=-1,ones=0;for(let b=0;b<n;b++)if(m>>b&1&&us[b]===1){ones++;if(f<0)f=b}if(f<0)continue;
+    const q=MSUM[m]-1;if(q<1||q>82)continue;const cell=gP[q];if(SAFE[cell]||(!gGate&&q>GATE))continue;const e=enAt(cell);if(!(e&1))continue;
+    const order=[1];for(let b=0;b<n;b++)if(m>>b&1&&us[b]!==1)order.push(us[b]);for(let i=1;i<ones;i++)order.push(1);
     let p=-1,ok=true;if(gC1&&order[order.length-1]!==1)continue;for(let t=0;t<order.length-1;t++){p=stepTo(p,order[t]);if(p<0||landing(p,order[t])<0){ok=false;break}}if(!ok)continue;
     const v=capVal(cell);if(!best||v>best.v)best={v,m,order,lose}}
   return best}
